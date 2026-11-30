@@ -17,15 +17,26 @@
  *   2. the season's activity (APP_CONFIG.networks[id].season), if allowed;
  *   3. the first activity the user has.
  * A user's activities are inspectors/{uid}.networks (a system_admin has all).
+ *
+ * The choice follows the PERSON: it is saved in their profile
+ * (inspectors/{uid}.preferences.network = { id, season, year }, the rules
+ * already let a user write their own preferences), so the browser, the
+ * home-screen app and the other devices show the same activity. A copy stays in
+ * the browser (orford-network): it is used when the profile holds nothing for
+ * this season, and it wins while it is "pending", that is while the profile has
+ * not confirmed it (no signal). The browser's copy of one person is never
+ * applied to another one. Uses window.db when it exists (the signed-in pages).
  */
 const Network = (function () {
   'use strict';
 
   const STORAGE_KEY = 'orford-network';
+  const SAVE_WAIT_MS = 1500;   // how long a switch waits for the profile before reloading anyway (no signal)
   const ids = Object.keys(APP_CONFIG.networks);
   let allowed = [];
   let currentId = null;
   let switchable = false;
+  let userId = null;
 
   // ---- Season -----------------------------------------------------------------
   // A season is { from: {month, day}, to: {month, day} } (config.js); it may run over New Year.
@@ -49,8 +60,32 @@ const Network = (function () {
     try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { return null; }
   }
 
-  function saveChoice(id) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ id, season: ofSeason() })); } catch (e) { /* private mode */ }
+  function saveChoice(choice, uid, pending) {
+    const copy = Object.assign({}, choice);
+    delete copy.pending;
+    if (uid) copy.uid = uid;
+    if (pending) copy.pending = true;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(copy)); } catch (e) { /* private mode */ }
+  }
+
+  /** A choice made now: the activity, and the season it was made in (its activity and the year it started) */
+  const newChoice = id => ({ id, season: ofSeason(), year: seasonRange(ofSeason()).start.getFullYear() });
+  /** Made during the running season? (a choice stored before the year was recorded is judged on the activity only) */
+  const ofThisSeason = c => !!c && c.season === ofSeason() && (c.year === undefined || c.year === seasonRange(ofSeason()).start.getFullYear());
+
+  /** Writes the choice in the person's profile; null when there is no profile to write, else a promise of true (saved) or false. */
+  function saveToProfile(uid, choice) {
+    if (!uid || typeof window === 'undefined' || !window.db) return null;
+    let write;
+    try { write = window.db.collection('inspectors').doc(uid).update({ 'preferences.network': { id: choice.id, season: choice.season, year: choice.year } }); }
+    catch (e) { write = Promise.reject(e); }
+    return Promise.resolve(write).then(() => {
+      saveChoice(choice, uid, false);
+      return true;
+    }, e => {
+      console.warn('Network: the activity could not be saved in the profile; it is kept in this browser.', e);
+      return false;
+    });
   }
 
   function allowedFor(userData) {
@@ -77,12 +112,20 @@ const Network = (function () {
       if (withFeature.length) allowed = withFeature;
     }
     const season = ofSeason();
-    const choice = readChoice();
+    userId = (userData && userData.uid) || null;
+    const local = readChoice();
+    const localOk = ofThisSeason(local) && (!local.uid || !userId || local.uid === userId);
+    const pending = localOk && local.pending === true && !!userId && local.uid === userId;
+    const profile = userData && userData.preferences && userData.preferences.network;
+    // in this order: chosen here and not confirmed yet, the person's choice on any device, this browser's choice
+    const choice = [pending && local, ofThisSeason(profile) && profile, localOk && local].find(c => c && allowed.includes(c.id));
 
-    // (a choice stored by this browser is ignored for a user who cannot switch: it may date from when they could)
-    if (switchable && choice && choice.season === season && allowed.includes(choice.id)) currentId = choice.id;
+    // (a stored choice is ignored for a user who cannot switch: it may date from when they could)
+    if (switchable && choice) currentId = choice.id;
     else if (allowed.includes(season)) currentId = season;
     else currentId = allowed[0] || null;
+
+    if (switchable && pending) saveToProfile(userId, local);   // try again
 
     if (currentId) document.body.dataset.network = currentId;
     document.dispatchEvent(new CustomEvent('networkReady', { detail: { current: currentId, allowed: allowed.slice(), canSwitch: switchable && allowed.length > 1, followsSeason: !switchable } }));
@@ -98,12 +141,34 @@ const Network = (function () {
     return currentId;
   }
 
-  /** Switches activity (header switcher) and reloads so every page reloads its data. */
+  /**
+   * Switches activity (header switcher) and reloads so every page reloads its data. The page waits for the profile to be written
+   * (a reload would cut the write short), but never more than SAVE_WAIT_MS: without a signal the choice is kept in the browser and written later.
+   */
   function set(id) {
     if (!switchable || !allowed.includes(id) || id === currentId) return;
-    saveChoice(id);
-    api.reload();
+    const saving = remember(id);
+    if (!saving) { api.reload(); return; }
+    return saving.then(() => { api.reload(); });
   }
+
+  /** Keeps a choice (browser, profile); null when there is no profile to write, else a promise that waits for it, SAVE_WAIT_MS at most */
+  function remember(id) {
+    const choice = newChoice(id);
+    saveChoice(choice, userId, !!(userId && window.db));
+    const saving = saveToProfile(userId, choice);
+    return saving && Promise.race([saving, new Promise(resolve => setTimeout(() => resolve(false), SAVE_WAIT_MS))]);
+  }
+
+  /** Switches without reloading, for a page that goes elsewhere next (the scan of a QR code). Does nothing for who cannot switch. */
+  function choose(id) {
+    if (!switchable || !allowed.includes(id)) return Promise.resolve(false);
+    return Promise.resolve(remember(id)).then(() => true);
+  }
+
+  /** May the person work in this activity? May they switch by hand? */
+  const allows = id => allowed.includes(id);
+  const canSwitch = () => switchable;
 
   const current = () => currentId;
   const config = () => APP_CONFIG.networks[currentId] || null;
@@ -156,7 +221,7 @@ const Network = (function () {
   }
 
   const api = {
-    ids, ofSeason, setUser, usePublic, set,
+    ids, ofSeason, setUser, usePublic, set, choose, allows, canSwitch,
     current, config, feature,
     of, matches, filter, url, seasonRange, seasonStart, seasonLabel, seasonIcon,
     // Replaceable in tests

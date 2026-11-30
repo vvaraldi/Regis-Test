@@ -22,6 +22,7 @@
 <body data-theme="light" data-module="portal" data-nav="portal" data-page="portal">
   <script src="js/core/config.js"></script>
   <script src="js/core/network.js"></script>
+  <script src="js/core/kind.js"></script>
   <script src="js/core/layout.js"></script>
   <!-- Loading Screen -->
   <div id="loading" class="page-loading">
@@ -66,6 +67,9 @@
   <script src="js/core/auth.js"></script>
   <script src="js/services/badges.js"></script>
   <script src="js/services/system-health.js"></script>
+  <script src="js/services/trail-service.js"></script>
+  <script src="js/services/trail-qr.js"></script>
+  <script src="js/services/trail-qr-scanner.js"></script>
 
   <!-- Page JS -->
   <script>
@@ -82,16 +86,15 @@
         actionText: 'Accéder à l\'application'
       },
       {
-        id: 'jobs',
-        title: 'Jobs',
-        icon: '🛠️',
-        description: 'Les travaux à faire sur les sentiers : créer un job, suivre son état et sa priorité.',
-        url: 'pages/jobs.html',
-        adminUrl: 'pages/jobs-admin.html',   // an administrator goes straight to Admin: the same list plus priority, done, cancel, reopen
-        permission: 'allowJobs',
+        id: 'qr',
+        title: 'Inspections',
+        icon: () => TrailQrScanner.ICON,
+        description: 'Scanner le code QR d\'un sentier ou d\'un abri.',
+        url: '#',
+        permission: 'allowInspection',
         permissionDefault: false,
-        adminsAlways: true,   // every administrator manages the tasks, whatever their flags
-        actionText: 'Accéder à l\'application'
+        phoneOnly: true,   // the camera in the portal: the report opens in the same window (js/services/trail-qr-scanner.js)
+        actionText: 'Scanner un code'
       },
       {
         id: 'inspection',
@@ -147,6 +150,18 @@
         permission: 'allowMeteo',
         permissionDefault: false,
         feature: 'weather',   // hidden in an activity that does not use the weather (the bike activity, for now)
+        actionText: 'Accéder à l\'application'
+      },
+      {
+        id: 'jobs',
+        title: 'Jobs',
+        icon: '🛠️',
+        description: 'Les travaux à faire sur les sentiers : créer un job, suivre son état et sa priorité.',
+        url: 'pages/jobs.html',
+        adminUrl: 'pages/jobs-admin.html',   // an administrator goes straight to Admin: the same list plus priority, done, cancel, reopen
+        permission: 'allowJobs',
+        permissionDefault: false,
+        adminsAlways: true,   // every administrator manages the tasks, whatever their flags
         actionText: 'Accéder à l\'application'
       },
       {
@@ -230,6 +245,7 @@
         // Some apps only apply to one network (e.g. Entretien is bike-only)
         if (app.network && Network.current() !== app.network) hasAccess = false;
         if (app.feature && !Network.feature(app.feature)) hasAccess = false;
+        if (app.phoneOnly && !TrailQrScanner.isPhone()) hasAccess = false;
         // Like Entretien (network: 'bike'), Météo follows the activity the person is working in (the winter / ski mode), not today's date
 
         // Skip card entirely if user doesn't have access (instead of showing disabled)
@@ -255,6 +271,11 @@
             </span>
           </div>
         `;
+
+        if (app.id === 'qr') {
+          card.setAttribute('role', 'button');
+          card.addEventListener('click', event => { event.preventDefault(); TrailQrScanner.open({ db }); });
+        }
 
         appGrid.appendChild(card);
       });

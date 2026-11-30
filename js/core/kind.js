@@ -106,11 +106,19 @@ const Kind = (function () {
     return Promise.race([saving, new Promise(resolve => setTimeout(() => resolve(false), SAVE_WAIT_MS))]).then(() => { Network.reload(); });
   }
 
+  /** Saves the view of an activity without reloading, for a page that goes elsewhere next (the scan of a QR code). Waits for the profile, SAVE_WAIT_MS at most. */
+  function choose(networkId, kind) {
+    if (!idsOf(networkId).includes(kind)) return Promise.resolve(false);
+    saveChoice(networkId, kind, userId(), !!(userId() && window.db));
+    const saving = saveToProfile(networkId, kind);
+    return Promise.race([Promise.resolve(saving), new Promise(resolve => setTimeout(() => resolve(false), SAVE_WAIT_MS))]).then(() => true);
+  }
+
   const current = () => currentId;
   const ids = () => idsOf().slice();
 
   document.addEventListener('networkReady', init);
 
-  return { current, ids, set, init };
+  return { current, ids, set, choose, init };
 })();
 window.Kind = Kind;

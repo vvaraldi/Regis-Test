@@ -180,6 +180,7 @@
   <script src="../js/utils/photo-picker.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/services/trail-qr.js"></script>
   <script src="../js/services/jobs.js"></script>
   <script src="../js/services/job-from-report.js"></script>
 
@@ -252,6 +253,8 @@
           if (userData.role === 'admin' || userData.role === 'system_admin') {
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(el => el.style.display = '');
           }
+          // Opened by a QR code (?shelter=ID): the right activity and view first, or the reason why the code is refused
+          if (!(await TrailQr.openFromAddress(db, 'shelter', form))) return;
           // Not every activity has shelters (bike does not), and where they exist they are on
           // the activity's own main map only (ski: the touring/uphill one, not downhill): replace
           // the form with a notice in either case.

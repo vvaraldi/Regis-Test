@@ -67,8 +67,13 @@
   background: var(--theme-gradient);
 }
 
+/* The QR code symbol of the scan tile is drawn (no emoji exists): white on the icon box, the size of the other symbols */
+.app-card--qr .app-card__icon { color: #fff; padding: 0; min-width: 2.75rem; min-height: 2.75rem; }
+.app-card--qr .app-card__icon .qr-icon { width: 26px; height: 26px; flex: none; }
+
 /* Module-specific gradients */
-.app-card--inspection .app-card__header {
+.app-card--inspection .app-card__header,
+.app-card--qr .app-card__header {   /* the scan tile: the same colour as Inspections */
   background: linear-gradient(135deg, var(--color-inspection-rando) 0%, var(--color-inspection-rando-dark) 100%);
 }
 

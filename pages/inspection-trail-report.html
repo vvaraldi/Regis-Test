@@ -155,6 +155,7 @@
   <script src="../js/utils/photo-picker.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/services/trail-qr.js"></script>
 <script src="../js/services/status-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/jobs.js"></script>
@@ -239,6 +240,8 @@
           if (userData.role === 'admin' || userData.role === 'system_admin') {
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(el => el.style.display = '');
           }
+          // Opened by a QR code (?trail=ID): the right activity and view first, or the reason why the code is refused
+          if (!(await TrailQr.openFromAddress(db, 'trail', form))) return;
           // Snow conditions only exist for activities that have them (ski)
           document.getElementById('snow-condition-group').style.display = Network.feature('snowCondition') ? '' : 'none';
           await loadSectors();
