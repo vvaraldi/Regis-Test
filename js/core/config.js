@@ -352,9 +352,10 @@ const APP_CONFIG = {
     meteo: {
       title: 'Remontées & Météo',
       items: [
-        { id: 'meteo-report', label: 'Relevés', icon: '🌡️', href: 'pages/meteo-report.html' },
+        { id: 'meteo-report', label: 'Météo', icon: '🌡️', href: 'pages/meteo-report.html' },
+        { id: 'meteo-lifts', label: 'Remontées', icon: '🚠', href: 'pages/meteo-lifts.html' },
         { id: 'meteo-stats', label: 'Admin', icon: '⚙️', href: 'pages/meteo-stats.html', admin: true }
-        // no separate "Gestion": readings are listed, corrected (and deleted by the system admin) on the Relevés page
+        // no separate "Gestion": readings are listed, corrected (and deleted by the system admin) on the Météo page
       ]
     },
     regis: {

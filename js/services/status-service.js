@@ -121,7 +121,8 @@ const StatusService = (() => {
 
   /**
    * Switches trails to `status` ('open' | 'closed'). Only the trails whose status is different are written.
-   * ctx: { user: {uid, name}, app: 'regis'|'meteo', mode, scope, reason, sectorNames: {sectorId: name} }.
+   * ctx: { user: {uid, name}, app: 'regis'|'meteo', mode, scope, reason, sectorNames: {sectorId: name}, openModeFor }.
+   * openModeFor(trail), optional: the sub-state a trail gets when it is opened (Régis gère opens a piste as 'groomed').
    * A recommendation that says the new status is accepted (and removed from the trail). Returns { changed, skipped }.
    */
   async function change(db, fb, trails, status, ctx) {
@@ -137,10 +138,11 @@ const StatusService = (() => {
         if (rec && rec.status === status) accepted.push(rec);
         if (t.recommendation && (!rec || rec.status === status)) patch.recommendation = null;   // accepted (or stale)
         // a new status ends what described the old one: the sub-state ("Ouvert damé") and the comment
-        if (t.openMode) patch.openMode = null;
+        const mode = openedMode(t, status, ctx);
+        if (mode || t.openMode) patch.openMode = mode;
         if (t.note) patch.note = null;
         batch.update(db.collection('trails').doc(t.id), patch);
-        batch.set(db.collection(LOG).doc(), logLine(t, Object.assign({ action: 'status', from: statusOf(t), to: status, decision: rec && rec.status === status ? 'accepted' : null }, modeFields(t, null)), ctx, fb, batchId));
+        batch.set(db.collection(LOG).doc(), logLine(t, Object.assign({ action: 'status', from: statusOf(t), to: status, decision: rec && rec.status === status ? 'accepted' : null }, modeFields(t, mode)), ctx, fb, batchId));
       });
       await batch.commit();
     }
@@ -150,6 +152,11 @@ const StatusService = (() => {
 
   /** The sub-state of a downhill trail ('groomed' | 'progressive') or null; only an open trail has one */
   const openModeOf = t => (t && t.status === 'open' && (t.openMode === 'groomed' || t.openMode === 'progressive')) ? t.openMode : null;
+  /** The sub-state a trail gets as it is opened by change() (ctx.openModeFor), or null */
+  function openedMode(trail, status, ctx) {
+    const mode = status === 'open' && ctx.openModeFor ? ctx.openModeFor(trail) : null;
+    return mode === 'groomed' || mode === 'progressive' ? mode : null;
+  }
   const NOTE_MAX = 200;
   const noteText = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
 

@@ -549,11 +549,13 @@
       finally { busy = false; render(); }
     }
     /** Applies a change to the trails kept in memory (the page does not wait for the next reading) */
+    // what Régis gère opens is groomed unless the manager says otherwise (pistes only; sous-bois and parcs have no such state)
+    const openModeFor = t => TrailService.hasOpenModes(t) ? 'groomed' : null;
     function applyLocal(list, status) {
       list.forEach(t => {
         if (statusOf(t) === status) return;
         t.status = status;
-        t.openMode = null;   // a new status ends the sub-state and the comment (as StatusService.change does)
+        t.openMode = status === 'open' ? openModeFor(t) : null;   // a new status ends the sub-state and the comment (as StatusService.change does)
         t.note = null;
         t.lastUpdated = new Date();
         const rec = t.recommendation;
@@ -562,7 +564,7 @@
     }
     function changeTrails(list, status, mode, scope, reason) {
       return run(async () => {
-        const result = await StatusService.change(db, firebase, list, status, context(mode, scope, reason));
+        const result = await StatusService.change(db, firebase, list, status, Object.assign(context(mode, scope, reason), { openModeFor }));
         applyLocal(list, status);
         return result;
       });
@@ -592,7 +594,7 @@
         if (APP_CONFIG.openModes[key]) b.hidden = !piste;
         if (key === 'open') b.textContent = piste ? APP_CONFIG.trailTypes.piste.plainOpenLabel : STATUS_WORD.open;
       });
-      chooseState(statusOf(t) === 'open' ? 'closed' : 'open');   // the opposite of what it is now
+      chooseState(statusOf(t) === 'open' ? 'closed' : (openModeFor(t) || 'open'));   // the opposite of what it is now; a piste opens damé
       el('state-modal').classList.add('show');
       const first = document.querySelector(`#state-opts [data-state="${stateChoice}"]`);
       if (first) first.focus();
@@ -626,7 +628,7 @@
       const question = `Voulez-vous vraiment ${status === 'open' ? 'ouvrir' : 'fermer'} ${n} ${many ? w.many : w.one} du secteur « ${sector} » ?`;
       if (status === 'closed') return question + (type === 'piste' ? '\n\nL\'état (damé, non damé, progressive) et le commentaire seront effacés.' : '\n\nLe commentaire sera effacé.');
       if (type !== 'piste') return question + '\n\nCeux déjà ouverts gardent leur commentaire.';
-      return question + `\n\n${many ? 'Elles passeront' : 'Elle passera'} à Ouvert non damé.\nLes pistes déjà ouvertes gardent leur état et leur commentaire.`;
+      return question + `\n\n${many ? 'Elles passeront' : 'Elle passera'} à Ouvert damé.\nLes pistes déjà ouvertes gardent leur état et leur commentaire.`;
     }
 
     function onClick(e) {
