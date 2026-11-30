@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" data-no-brand content="Carte en direct des descentes du Mont Orford">
+  <meta name="theme-color" content="#1b4b72">
+  <title data-no-brand>Mont Orford - Descentes</title>
+
+  <!-- Favicon -->
+  <link rel="icon" data-brand href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏔️</text></svg>">
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/public-map.css">
+</head>
+<body data-theme="light" data-module="status" data-kind="downhill">
+  <!-- Simplified public map: no banner, no links. The logic is in js/services/public-simple-map.js -->
+  <main class="ps-main" id="main-content">
+    <h1 class="sr-only">Mont Orford - Descentes</h1>
+    <div class="ps-message" id="loading">Chargement de l'état des sentiers...</div>
+    <div class="ps-message ps-message--error" id="error" hidden></div>
+    <div class="ps-message ps-message--warn" id="stale-note" hidden></div>
+
+    <section id="mountain-stats" aria-label="État de la montagne" hidden></section>
+
+    <div class="ps-map">
+      <div class="ps-map__wrapper" id="map-wrapper">
+        <img alt="Carte des descentes du Mont Orford" id="map-image">
+      </div>
+    </div>
+    <div class="ps-legend">
+      <span><i class="ps-dot ps-dot--open"></i>Ouvert</span>
+      <span><i class="ps-dot ps-dot--progressive"></i>Ouverture progressive</span>
+      <span><i class="ps-dot ps-dot--closed"></i>Fermé</span>
+      <span><i class="ps-dot ps-dot--unknown"></i>Inconnu</span>
+    </div>
+
+    <section id="weather-panel" aria-label="Météo" hidden></section>
+  </main>
+
+  <p class="pm-foot">
+    <span id="copyright"></span>
+    <span>Dernière mise à jour : <strong id="last-update">--</strong></span>
+    <span id="data-checked-wrap" hidden>Données vérifiées : <strong id="data-checked">--</strong></span>
+  </p>
+
+  <!-- Shared JS (no login needed on this page) -->
+  <script src="../js/core/config.js"></script>
+  <script src="../js/core/network.js"></script>
+  <script src="../js/services/map-service.js"></script>
+  <script src="../js/services/trail-service.js"></script>
+  <script src="../js/services/mountain-stats.js"></script>
+  <script src="../js/services/weather-public.js"></script>
+  <script src="../js/services/status-snapshot.js"></script>
+  <script src="../js/services/status-markers.js"></script>
+  <script src="../js/core/utils.js"></script>
+  <script src="../js/core/theme.js"></script>
+  <script src="../js/services/public-simple-map.js"></script>
+</body>
+</html>

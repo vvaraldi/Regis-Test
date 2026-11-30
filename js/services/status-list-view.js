@@ -34,13 +34,13 @@ const StatusListView = (() => {
     const status = statusOf(t);
     const kind = TrailService.kindOf(t);
     const diff = TrailService.difficultyOf(t) ? TrailService.difficultyLabel(TrailService.difficultyOf(t)) : '';
-    // a downhill trail that is open can be "Ouvert damé" or "Ouverture progressive" (green too: it is open); the comment of the manager goes under the name
+    // a downhill trail that is open can be "Ouvert damé" (green) or "Ouverture progressive" (orange, as in Régis gère); the comment of the manager goes under the name
     const mode = TrailService.openModeOf(t), word = mode ? TrailService.statusWord(t) : STATUS_WORD[status];
     const note = TrailService.noteOf(t);
     const extra = options && options.noteFor ? options.noteFor(t) : '';
     return `<div class="pl-row"><span class="pl-num">${esc(TrailService.markerLabel(t))}</span>`
       + `<span class="pl-name">${esc(t.name || t.id)}${diff && kind !== 'lift' ? `<small>${esc(diff)}</small>` : ''}${where ? `<span class="pl-where">${esc(where)}</span>` : ''}${note ? `<span class="pl-note">${esc(note)}</span>` : ''}${extra ? `<span class="pl-note pl-note--extra">${esc(extra)}</span>` : ''}</span>`
-      + `<span class="pl-pill pl-pill--${status}${mode ? ' pl-pill--mode' : ''}">${esc(word)}</span></div>`;
+      + `<span class="pl-pill pl-pill--${status}${mode ? ' pl-pill--mode' : ''}${mode === 'progressive' ? ' pl-pill--progressive' : ''}">${esc(word)}</span></div>`;
   }
 
   function sectorBox(name, list, options) {
@@ -110,6 +110,7 @@ const StatusListView = (() => {
     .pl-pill--open { background: #10b981; }
     .pl-pill--closed { background: #ef4444; }
     .pl-pill--unknown { background: #6b7280; }
+    .pl-pill--progressive { background: #f59e0b; color: #1f2937; }
     @media (max-width: 760px) {
       .pl-sectors, .pl-wide__grid { grid-template-columns: 1fr; }
     }`;

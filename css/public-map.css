@@ -1,0 +1,48 @@
+/* The public trail maps (pages/public-status.html, public-downhill.html, public-uphill.html): map, markers, card, legend */
+body { background: var(--theme-bg); color: var(--theme-text); min-height: 100vh; }
+
+/* body is a flex column (main.css): width/min-width stop the map's min-width from widening the page */
+.ps-main { width: 100%; min-width: 0; max-width: 1100px; margin: 0 auto; padding: 1.25rem 1rem 2rem; box-sizing: border-box; }
+
+.ps-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.ps-dot--open { background: #10b981; }
+.ps-dot--progressive { background: #f59e0b; }
+.ps-dot--closed { background: #ef4444; }
+.ps-dot--unknown { background: #6b7280; }
+
+.ps-map { overflow: auto; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface-alt); }
+.ps-map__wrapper { position: relative; min-width: 720px; }
+.ps-map__wrapper img { display: block; width: 100%; height: auto; }
+.ps-marker { position: absolute; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid #fff; color: #fff; font-size: 10px; font-weight: 700; cursor: pointer; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(0,0,0,0.3); transition: transform 0.15s ease; }
+.ps-marker:hover, .ps-marker:focus-visible { transform: translate(-50%, -50%) scale(1.15); z-index: 5; }
+.ps-marker--open { background: #10b981; }
+.ps-marker--closed { background: #ef4444; }
+.ps-marker--unknown { background: #6b7280; }
+/* "Ouverture progressive": open, but not fully - orange, as in Régis gère (after --open, which it also has) */
+.ps-marker--progressive { background: #f59e0b; color: #1f2937; }
+.ps-map__wrapper.is-missing .ps-marker { display: none; } /* the activity's map image is not there yet */
+
+.ps-legend { display: flex; gap: 1.25rem; flex-wrap: wrap; padding: 0.6rem 0.25rem 0; font-size: 0.8rem; color: var(--theme-text-light); }
+.ps-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.ps-legend span[hidden] { display: none; }
+
+/* The card of a trail: on mouse-over, or by tapping its marker (phones have no mouse-over) */
+.ps-card { position: absolute; min-width: 12rem; max-width: 17rem; background: var(--theme-surface); color: var(--theme-text); border: 1px solid var(--theme-border); border-radius: 10px; padding: 0.55rem 0.75rem; box-shadow: 0 4px 14px rgba(0,0,0,0.28); z-index: 10; pointer-events: none; text-align: left; }
+.ps-card__name { font-weight: 700; font-size: 0.9rem; }
+.ps-card__meta { font-size: 0.75rem; color: var(--theme-text-light); margin: 0.1rem 0 0.35rem; }
+.ps-card__state { display: inline-block; font-size: 0.78rem; font-weight: 700; color: #fff; border-radius: 999px; padding: 0.1rem 0.6rem; }
+.ps-card__state--open { background: #047857; }
+.ps-card__state--closed { background: #b91c1c; }
+.ps-card__state--unknown { background: #4b5563; }
+.ps-card__state--progressive { background: #f59e0b; color: #1f2937; }
+.ps-card__note { font-size: 0.8rem; font-style: italic; margin-top: 0.35rem; overflow-wrap: anywhere; }
+
+.ps-message { padding: 1rem; text-align: center; color: var(--theme-text-light); }
+.ps-message--error { color: #dc2626; }
+.ps-message--warn { color: #b45309; font-size: 0.875rem; padding: 0.5rem 1rem; }
+
+/* The simplified maps: one grey line at the bottom (copyright, last change, last check) */
+body[data-kind] #weather-panel { margin-top: 0.75rem; }
+.pm-foot { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.75rem; color: var(--theme-text-light); padding: 0 1rem 1rem; margin: 0; text-align: center; }
+.pm-foot strong { font-weight: 600; }
+.pm-foot [hidden] { display: none; }

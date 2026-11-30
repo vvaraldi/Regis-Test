@@ -132,9 +132,9 @@ const Network = (function () {
     return currentId;
   }
 
-  /** Public pages (no login): the season's network, or ?network=bike to look at another one. */
-  function usePublic() {
-    const asked = new URLSearchParams(window.location.search).get('network');
+  /** Public pages (no login): the season's network, or ?network=bike to look at another one. A page made for one activity names it (`only`). */
+  function usePublic(only) {
+    const asked = only || new URLSearchParams(window.location.search).get('network');
     currentId = ids.includes(asked) ? asked : ofSeason();
     allowed = [currentId];
     document.body.dataset.network = currentId;

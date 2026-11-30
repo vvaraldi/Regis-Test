@@ -266,8 +266,8 @@ const APP_CONFIG = {
     remontee: { label: 'Remontée' },
     tapis:    { label: 'Tapis magique' }
   },
-  // What a downhill trail can be once it is open (trails/{id}.openMode; none = plain "Ouvert"). Régis gère shows
-  // 'progressive' in orange (to remind the manager to update it once fully open), the public page in green.
+  // What a downhill trail can be once it is open (trails/{id}.openMode; none = plain "Ouvert"). Régis gère and the
+  // public pages show 'progressive' in orange (not fully open yet: to be updated once it is).
   openModes: {
     groomed:     { label: 'Ouvert damé' },
     progressive: { label: 'Ouverture progressive' }

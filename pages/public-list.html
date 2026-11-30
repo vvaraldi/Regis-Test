@@ -31,6 +31,8 @@
     .ps-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
     .ps-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
     .ps-dot--open { background: #10b981; }
+    .ps-dot--progressive { background: #f59e0b; }
+    .ps-legend span[hidden] { display: none; }
     .ps-dot--closed { background: #ef4444; }
     .ps-dot--unknown { background: #6b7280; }
 
@@ -72,6 +74,7 @@
 
     <div class="ps-legend" id="legend" hidden>
       <span><i class="ps-dot ps-dot--open"></i>Ouvert</span>
+      <span id="legend-progressive" hidden><i class="ps-dot ps-dot--progressive"></i>Ouverture progressive</span>
       <span><i class="ps-dot ps-dot--closed"></i>Fermé</span>
       <span><i class="ps-dot ps-dot--unknown"></i>Inconnu</span>
     </div>
@@ -116,6 +119,7 @@
       el('mountain-stats').innerHTML = statsHtml;
       el('mountain-stats').hidden = !statsHtml;
       el('legend').hidden = !allTrails.length;
+      el('legend-progressive').hidden = !allTrails.some(t => TrailService.kindOf(t) === 'downhill');
       const times = allTrails.map(t => t.lastUpdated && t.lastUpdated.toDate ? t.lastUpdated.toDate().getTime() : 0).filter(Boolean);
       el('last-update').textContent = times.length ? formatDateTime(new Date(Math.max(...times))) : '--';
     }

@@ -1210,7 +1210,7 @@
           <h3>Statut public des sentiers</h3>
         </div>
         <p class="data-export-section__description">
-          Deux pages publiques, sans connexion. À partager ou à copier dans un navigateur.
+          Quatre pages publiques, sans connexion. À partager ou à copier dans un navigateur.
         </p>
         <p class="data-export-section__description"><strong>La liste par secteur</strong> (sans carte) : toutes les pistes, montées et remontées, avec la météo en bas. C'est celle du portail.</p>
         <div class="links-row">
@@ -1221,6 +1221,16 @@
         <div class="links-row">
           <a class="links-url" id="link-public-status" target="_blank" rel="noopener"></a>
           <button class="btn btn-secondary btn-sm" type="button" data-copy="link-public-status">📋 Copier</button>
+        </div>
+        <p class="data-export-section__description" style="margin-top: 1rem;"><strong>Descentes, carte seule</strong> (ski) : sans bandeau ni liens, avec les chiffres et la météo. Pour un écran ou un autre site.</p>
+        <div class="links-row">
+          <a class="links-url" id="link-public-downhill" target="_blank" rel="noopener"></a>
+          <button class="btn btn-secondary btn-sm" type="button" data-copy="link-public-downhill">📋 Copier</button>
+        </div>
+        <p class="data-export-section__description" style="margin-top: 1rem;"><strong>Montées, carte seule</strong> (ski) : même présentation.</p>
+        <div class="links-row">
+          <a class="links-url" id="link-public-uphill" target="_blank" rel="noopener"></a>
+          <button class="btn btn-secondary btn-sm" type="button" data-copy="link-public-uphill">📋 Copier</button>
         </div>
       </div>
 
@@ -1454,6 +1464,7 @@
       status.href = status.textContent = pageLink('public-status.html');
       const list = document.getElementById('link-public-list');
       list.href = list.textContent = pageLink('public-list.html');
+      ['downhill', 'uphill'].forEach(kind => { const a = document.getElementById('link-public-' + kind); a.href = a.textContent = pageLink(`public-${kind}.html`); });
 
       document.getElementById('links-volunteer-card').hidden = !showVolunteers;
       document.getElementById('links-qrsheet-card').hidden = !isCurrentUserSystemAdmin;   // the QR sheet is for the system admin
