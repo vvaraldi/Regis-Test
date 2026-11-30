@@ -12,9 +12,9 @@
  *                             - always the OPPOSITE of the trail's status (an inspection that agrees with the status
  *                             clears it); a newer inspection replaces an older recommendation.
  *
- * trails/{id}.openMode, note   downhill trails only: the sub-state of an open trail ('groomed' = Ouvert damé, 'progressive' = Ouverture
- *                             progressive; none = plain Ouvert) and a free comment (<= 200 characters), both kept until the next change
- *                             of status or of the window (a new status clears them).
+ * trails/{id}.openMode, note   downhill trails only: the sub-state of an open piste ('groomed' = Ouvert damé, 'progressive' = Ouverture
+ *                             progressive; none = Ouvert non damé; sous-bois and parc à neige have none) and a free comment
+ *                             (<= 200 characters), both kept until the next change of status or of the window (a new status clears them).
  *
  * trail_inspections/{id}.recommendationOutcome  written when the manager decides what to do with that inspection's recommendation:
  *                             { decision: 'accepted'|'ignored', status, byUid, byName, at } - so whoever opens the inspection in

@@ -132,16 +132,35 @@ const TrailService = (function () {
     return isFinite(n) && n > 0 ? n : 0;
   }
 
-  /** 'groomed' | 'progressive' for a downhill trail that is open with a sub-state, else null (plain Ouvert, closed, other kinds) */
+  /** True for a piste: the only trails that, once open, are damé, non damé or in ouverture progressive */
+  function hasOpenModes(trail) {
+    const type = trailTypeOf(trail);
+    return !!type && !!APP_CONFIG.trailTypes[type].plainOpenLabel;
+  }
+
+  /** 'groomed' | 'progressive' for an open piste in one of those states, else null (non damé, closed, sous-bois, parc, other kinds) */
   function openModeOf(trail) {
-    if (!trail || trail.status !== 'open' || kindOf(trail) !== 'downhill') return null;
+    if (!trail || trail.status !== 'open' || !hasOpenModes(trail)) return null;
     return APP_CONFIG.openModes[trail.openMode] ? trail.openMode : null;
   }
 
-  /** The words of the status of a trail: "Ouvert", "Ouvert damé", "Ouverture progressive", "Fermé", "Inconnu" */
+  /** The words of the status of a trail: "Ouvert damé", "Ouvert non damé", "Ouverture progressive" (pistes), "Ouvert", "Fermé", "Inconnu" */
   function statusWord(trail) {
     const mode = openModeOf(trail);
-    return mode ? APP_CONFIG.openModes[mode].label : statusText(statusOf(trail));
+    if (mode) return APP_CONFIG.openModes[mode].label;
+    if (statusOf(trail) === 'open' && hasOpenModes(trail)) return APP_CONFIG.trailTypes[trailTypeOf(trail)].plainOpenLabel;
+    return statusText(statusOf(trail));
+  }
+
+  /**
+   * The words of one side of a line of the status log: side = 'from' | 'to'. trail = the trail as it is today, when known:
+   * the log does not keep its type. An ignored recommendation changes nothing and records no state: it stays "Ouvert".
+   */
+  function logWord(line, side, trail) {
+    const status = line[side], mode = side === 'from' ? line.fromOpenMode : line.openMode;
+    if (status === 'open' && APP_CONFIG.openModes[mode]) return APP_CONFIG.openModes[mode].label;
+    if (line.action === 'ignore') return statusText(status);
+    return statusWord({ status, kind: line.kind, trailType: trail && trail.trailType });
   }
 
   /** The comment left with the last status change of a trail (free text), '' when none */
@@ -198,6 +217,6 @@ const TrailService = (function () {
     return `${prefix}_${Math.max(0, ...used) + 1}`;
   }
 
-  return { kindOf, kindLabel, scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, openModeOf, statusWord, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
+  return { kindOf, kindLabel, scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, openModeOf, statusWord, logWord, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
 })();
 window.TrailService = TrailService;

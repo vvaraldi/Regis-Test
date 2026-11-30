@@ -2290,15 +2290,16 @@
     }
 
     // CSV of the status log: one row per change (or ignored recommendation), in words
-    function statusLogCsvRows(lines) {
-      const word = (status, mode) => (mode && APP_CONFIG.openModes[mode]) ? APP_CONFIG.openModes[mode].label : TrailService.statusText(status);
-      const actions = { status: 'Statut', detail: 'Damé, ouverture progressive ou commentaire', ignore: 'Recommandation ignorée' };
+    // trails: the trails of today, by id (the log does not keep whether a downhill trail is a piste, a sous-bois or a parc)
+    function statusLogCsvRows(lines, trails) {
+      const word = (l, side) => TrailService.logWord(l, side, (trails || {})[l.trailId]);
+      const actions = { status: 'Statut', detail: 'État de la piste ou commentaire', ignore: 'Recommandation ignorée' };
       const modes = { individual: 'Un sentier', sector: 'Un secteur', mountain: 'Toute la montagne' };
       const apps = { regis: 'Régis gère', meteo: 'Remontées & Météo' };
       return lines.map(l => ({
         id: l.id, network: l.network || '', date: l.at || '', number: l.trailNumber != null ? l.trailNumber : '', trail: l.trailName || l.trailId || '',
         kind: l.kind ? TrailService.kindLabel(l.kind) : '', sector: l.sectorName || '', change: actions[l.action] || l.action || '',
-        before: word(l.from, l.fromOpenMode), after: word(l.to, l.openMode), comment: l.reason || '',
+        before: word(l, 'from'), after: word(l, 'to'), comment: l.reason || '',
         how: modes[l.mode] || l.mode || '', scope: l.scope || '', app: apps[l.app] || l.app || '', by: l.byName || '',
         recommended: l.recommended ? (l.recommended === 'open' ? 'Ouvrir' : 'Fermer') : '',
         decision: l.decision === 'accepted' ? 'acceptée' : (l.decision === 'ignored' ? 'ignorée' : '')
@@ -2507,6 +2508,12 @@
         const baseName = `Orford_Live-Export-${fromStr}-to-${toStr}`;
 
         if (format === 'csv') {
+          // the status log in words needs to know which downhill trails are pistes
+          const trailsById = {};
+          if ((exportResult.statusLog || []).length) {
+            try { (await db.collection('trails').get()).forEach(doc => { trailsById[doc.id] = doc.data(); }); }
+            catch (e) { console.warn('Export: les sentiers n\'ont pas pu être lus.', e); }
+          }
           const types = [
             { key: 'trailInspections', label: 'Inspections-Sentiers' },
             { key: 'shelterInspections', label: 'Inspections-Abris' },
@@ -2520,7 +2527,7 @@
           ];
           let sent = 0;   // the downloads are spaced half a second apart (browsers refuse a burst); only the files really written count
           types.forEach(t => {
-            const records = t.rows ? t.rows(exportResult[t.key] || []) : exportResult[t.key];
+            const records = t.rows ? t.rows(exportResult[t.key] || [], t.key === 'statusLog' ? trailsById : undefined) : exportResult[t.key];
             if (!records || !records.length) return;
             const headers = [...new Set(records.flatMap(Object.keys))];
             const csv = '\uFEFF' + [headers.join(','), ...records.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');

@@ -15,7 +15,6 @@
  */
 const StatusListView = (() => {
   'use strict';
-  const STATUS_WORD = { open: 'Ouvert', closed: 'Fermé', unknown: 'Inconnu' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const statusOf = t => TrailService.statusOf(t);
 
@@ -34,13 +33,14 @@ const StatusListView = (() => {
     const status = statusOf(t);
     const kind = TrailService.kindOf(t);
     const diff = TrailService.difficultyOf(t) ? TrailService.difficultyLabel(TrailService.difficultyOf(t)) : '';
-    // a downhill trail that is open can be "Ouvert damé" (green) or "Ouverture progressive" (orange, as in Régis gère); the comment of the manager goes under the name
-    const mode = TrailService.openModeOf(t), word = mode ? TrailService.statusWord(t) : STATUS_WORD[status];
+    // an open piste is "Ouvert damé" or "Ouvert non damé" (green) or in "Ouverture progressive" (orange, as in Régis gère); the comment of the manager goes under the name
+    const mode = TrailService.openModeOf(t), word = TrailService.statusWord(t);
+    const long = status === 'open' && TrailService.hasOpenModes(t);   // the longer words of a piste: a narrower pill, on two lines
     const note = TrailService.noteOf(t);
     const extra = options && options.noteFor ? options.noteFor(t) : '';
     return `<div class="pl-row"><span class="pl-num">${esc(TrailService.markerLabel(t))}</span>`
       + `<span class="pl-name">${esc(t.name || t.id)}${diff && kind !== 'lift' ? `<small>${esc(diff)}</small>` : ''}${where ? `<span class="pl-where">${esc(where)}</span>` : ''}${note ? `<span class="pl-note">${esc(note)}</span>` : ''}${extra ? `<span class="pl-note pl-note--extra">${esc(extra)}</span>` : ''}</span>`
-      + `<span class="pl-pill pl-pill--${status}${mode ? ' pl-pill--mode' : ''}${mode === 'progressive' ? ' pl-pill--progressive' : ''}">${esc(word)}</span></div>`;
+      + `<span class="pl-pill pl-pill--${status}${long ? ' pl-pill--mode' : ''}${mode === 'progressive' ? ' pl-pill--progressive' : ''}">${esc(word)}</span></div>`;
   }
 
   function sectorBox(name, list, options) {

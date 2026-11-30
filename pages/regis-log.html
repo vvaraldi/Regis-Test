@@ -53,7 +53,7 @@
             <select class="form-select" id="f-action" aria-label="Genre de ligne">
               <option value="">Tous les genres</option>
               <option value="status">Changements de statut</option>
-              <option value="detail">Damé, ouverture progressive ou commentaire</option>
+              <option value="detail">État de la piste ou commentaire</option>
               <option value="ignore">Recommandations ignorées</option>
             </select>
             <select class="form-select" id="f-mode" aria-label="Comment">
@@ -100,7 +100,6 @@
     let periodFilter = null;
     const el = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const STATUS_WORD = { open: 'Ouvert', closed: 'Fermé', unknown: 'Inconnu' };
     const MODE_WORD = { individual: 'Un sentier', sector: 'Un secteur', mountain: 'Toute la montagne' };
     const APP_WORD = { regis: 'Régis gère', meteo: 'Remontées & Météo' };
     const toDate = v => v && typeof v.toDate === 'function' ? v.toDate() : (v ? new Date(v) : null);
@@ -122,17 +121,18 @@
       return [open, far];
     }
 
-    // a downhill trail that is open can be "Ouvert damé" (green) or "Ouverture progressive" (orange here, as in Régis gère)
-    const MODE_STATE = { groomed: 'Ouvert damé', progressive: 'Ouverture progressive' };
-    const pill = (s, mode) => {
-      const m = s === 'open' && MODE_STATE[mode] ? mode : '';
-      return `<span class="lg-pill lg-pill--${m === 'progressive' ? 'progressive' : (s === 'open' || s === 'closed' ? s : 'unknown')}">${m ? MODE_STATE[m] : (STATUS_WORD[s] || STATUS_WORD.unknown)}</span>`;
+    // an open piste is "Ouvert damé" or "Ouvert non damé" (green) or in "Ouverture progressive" (orange here, as in Régis gère)
+    let trailsById = {};   // the trails of today: the log does not keep whether a downhill trail is a piste, a sous-bois or a parc
+    const pill = (l, side) => {
+      const s = l[side], mode = side === 'from' ? l.fromOpenMode : l.openMode;
+      const colour = s === 'open' && mode === 'progressive' ? 'progressive' : (s === 'open' || s === 'closed' ? s : 'unknown');
+      return `<span class="lg-pill lg-pill--${colour}">${esc(TrailService.logWord(l, side, trailsById[l.trailId]))}</span>`;
     };
 
     function lineHtml(l) {
       const d = toDate(l.at);
       const ignore = l.action === 'ignore';
-      const change = ignore ? `${pill(l.from)} <span class="lg-sub">recommandation ignorée</span>` : `${pill(l.from, l.fromOpenMode)}<span class="lg-arrow">→</span>${pill(l.to, l.openMode)}`;
+      const change = ignore ? `${pill(l, 'from')} <span class="lg-sub">recommandation ignorée</span>` : `${pill(l, 'from')}<span class="lg-arrow">→</span>${pill(l, 'to')}`;
       const how = (MODE_WORD[l.mode] || l.mode || '') + (l.mode === 'sector' && l.scope ? ` : ${l.scope}` : '');
       const reco = l.recommended
         ? `${l.recommended === 'open' ? 'Ouvrir' : 'Fermer'} → <span class="lg-reco--${l.decision === 'ignored' ? 'ignored' : 'accepted'}">${l.decision === 'ignored' ? 'ignorée' : 'acceptée'}</span>`
@@ -162,6 +162,10 @@
 
     async function load() {
       const state = periodFilter.state(), [from, to] = periodRange(state);
+      if (!Object.keys(trailsById).length) {   // read once; without it every downhill trail reads as a piste
+        try { (await db.collection('trails').get()).forEach(d => { trailsById[d.id] = d.data(); }); }
+        catch (e) { console.warn('Journal: les sentiers n\'ont pas pu être lus.', e); }
+      }
       const snap = await db.collection('status_log')
         .where('at', '>=', firebase.firestore.Timestamp.fromDate(from))
         .where('at', '<', firebase.firestore.Timestamp.fromDate(to))

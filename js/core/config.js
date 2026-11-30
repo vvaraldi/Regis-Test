@@ -258,16 +258,17 @@ const APP_CONFIG = {
   // Sub-types, entered in Administration > Sentiers: a downhill trail is a Piste (default), a Sous-bois or a Parc à neige
   // (trails/{id}.trailType, + surfaceAcres); a lift is a Remontée (default) or a Tapis magique (trails/{id}.liftType).
   trailTypes: {
-    piste:    { label: 'Piste' },
-    sousbois: { label: 'Sous-bois' },
+    piste:    { label: 'Piste', plainOpenLabel: 'Ouvert non damé' },   // plainOpenLabel: this type has the open states below
+    sousbois: { label: 'Sous-bois' },                                  // the others are just Ouvert or Fermé
     parc:     { label: 'Parc à neige' }
   },
   liftTypes: {
     remontee: { label: 'Remontée' },
     tapis:    { label: 'Tapis magique' }
   },
-  // What a downhill trail can be once it is open (trails/{id}.openMode; none = plain "Ouvert"). Régis gère and the
-  // public pages show 'progressive' in orange (not fully open yet: to be updated once it is).
+  // What a PISTE can be once it is open (trails/{id}.openMode; none = "Ouvert non damé", see trailTypes.piste). Régis gère
+  // and the public pages show 'progressive' in orange (not fully open yet: to be updated once it is). Sous-bois and
+  // Parc à neige have no such state: an openMode they still carry is ignored.
   openModes: {
     groomed:     { label: 'Ouvert damé' },
     progressive: { label: 'Ouverture progressive' }
