@@ -8,16 +8,20 @@
   <title>Remontées</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚠</text></svg>">
   <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/status-window.css">
   <style>
-    /* the lifts: open / closed at one click (the Météo person decides for the lifts) */
+    /* the lifts: a click on the status opens the window (Fermé, Ouvert, Ouverture progressive, comment). The Météo person decides for the lifts */
     .lf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 1.5rem; }
     .lf-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.2rem 0.25rem; border-bottom: 1px solid var(--theme-border, #e5e7eb); }
+    .lf-main { min-width: 0; }
     .lf-name small { color: var(--theme-text-secondary); margin-left: 0.4rem; }
-    .lf-status { min-width: 4.6rem; border: none; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 700; cursor: pointer; color: #fff; font-size: 0.78rem; line-height: 1.3; }
+    .lf-comment { display: block; font-size: 0.75rem; line-height: 1.2; font-style: italic; color: var(--theme-text-secondary); overflow-wrap: anywhere; }
+    .lf-status { flex: none; min-width: 4.6rem; border: none; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 700; cursor: pointer; color: #fff; font-size: 0.78rem; line-height: 1.3; }
     .lf-status:hover { filter: brightness(1.1); }
     .lf-status:disabled { opacity: 0.55; cursor: wait; }
     .lf-status--open { background: #16a34a; }
     .lf-status--closed { background: #dc2626; }
+    .lf-status--progressive { background: #f59e0b; color: #1f2937; }   /* open, but not fully (after --open) */
     .lf-status--unknown { background: #6b7280; }
     .lf-hint { margin: 0 0 0.75rem; color: var(--theme-text-secondary); font-size: 0.9rem; }
   </style>
@@ -56,6 +60,7 @@
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/status-service.js"></script>
+  <script src="../js/services/status-window.js"></script>
   <script src="../js/core/live-listener.js"></script>
 
   <script>
@@ -72,23 +77,24 @@
           if (userData.role === 'admin' || userData.role === 'system_admin') {
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(link => link.style.display = '');
           }
-          el('lifts-list').addEventListener('click', e => { const b = e.target.closest('[data-lift]'); if (b) switchLift(b.dataset.lift); });
+          StatusWindow.attach({ onSave: saveLift });
+          el('lifts-list').addEventListener('click', e => { const b = e.target.closest('[data-lift]'); const lift = b && !liftsBusy && lifts.find(l => l.id === b.dataset.lift); if (lift) StatusWindow.open(lift); });
           startLiftsLive();
         }
       });
     }
 
-    // ---- The lifts: open / closed (the Météo person may change the lifts, nothing else) ----
+    // ---- The lifts and their state (the Météo person may change the lifts, nothing else) ----
     let lifts = [];
     let liftsBusy = false;
-    let pendingLifts = null;   // an answer of the live listener that came while a lift was being switched here
-    const LIFT_WORD = { open: 'Ouvert', closed: 'Fermé', unknown: 'Inconnu' };
+    let pendingLifts = null;   // an answer of the live listener that came while a lift was being saved here
 
     function renderLifts() {
       el('lifts-list').innerHTML = lifts.map(l => {
-        const status = StatusService.statusOf(l);
-        return `<div class="lf-row" data-id="${escapeHtml(l.id)}"><span class="lf-name">${escapeHtml(l.name || l.id)}${l.number != null && l.number !== '' ? `<small>n° ${escapeHtml(String(l.number))}</small>` : ''}</span>`
-          + `<button type="button" class="lf-status lf-status--${status}" data-lift="${escapeHtml(l.id)}" ${liftsBusy ? 'disabled' : ''} title="Cliquer pour ${status === 'open' ? 'fermer' : 'ouvrir'}">${status === 'unknown' ? '' : '● '}${LIFT_WORD[status]}</button></div>`;
+        const status = StatusService.statusOf(l), word = TrailService.statusWord(l), comment = TrailService.noteOf(l);
+        const look = status + (TrailService.openModeOf(l) === 'progressive' ? ' lf-status--progressive' : '');
+        return `<div class="lf-row" data-id="${escapeHtml(l.id)}"><span class="lf-main"><span class="lf-name">${escapeHtml(l.name || l.id)}${l.number != null && l.number !== '' ? `<small>n° ${escapeHtml(String(l.number))}</small>` : ''}</span>${comment ? `<span class="lf-comment">${escapeHtml(comment)}</span>` : ''}</span>`
+          + `<button type="button" class="lf-status lf-status--${look}" data-lift="${escapeHtml(l.id)}" ${liftsBusy ? 'disabled' : ''} aria-haspopup="dialog" title="${escapeHtml(word)} - cliquer pour changer l'état">${status === 'unknown' ? '' : '● '}${escapeHtml(word)}</button></div>`;
       }).join('');
       el('lifts-empty').hidden = lifts.length > 0;
     }
@@ -120,27 +126,27 @@
       });
     }
 
-    async function switchLift(id) {
-      const lift = lifts.find(l => l.id === id);
-      if (!lift || liftsBusy) return;
-      const status = StatusService.statusOf(lift) === 'open' ? 'closed' : 'open';
+    async function saveLift(lift, detail) {
+      if (liftsBusy) return;
       liftsBusy = true; renderLifts();
       try {
         let sectorNames = {};
         try { const secs = await SectorService.loadAll(); const s = SectorService.find(secs, lift.sector); if (s) sectorNames[lift.sector] = s.name; } catch (e) { /* the log line just has no sector name */ }
-        await StatusService.change(db, firebase, [lift], status, {
+        const result = await StatusService.update(db, firebase, lift, detail, {
           user: { uid: currentUser.uid, name: (window.currentUserData && window.currentUserData.name) || currentUser.email || '' },
-          app: 'meteo', mode: 'individual', scope: null, network: Network.current(), sectorNames
+          app: 'meteo', network: Network.current(), sectorNames
         });
-        lift.status = status; lift.lastUpdated = new Date();
-        if (lift.recommendation && lift.recommendation.status === status) lift.recommendation = null;
+        const shown = lifts.find(l => l.id === lift.id);
+        if (result.changed && shown) {
+          shown.status = detail.status; shown.openMode = detail.openMode; shown.note = String(detail.note).replace(/\s+/g, ' ').trim() || null; shown.lastUpdated = new Date();
+          if (shown.recommendation && shown.recommendation.status === detail.status) shown.recommendation = null;
+        }
       } catch (e) {
         console.error('Lifts:', e);
         showMessage('Le changement n\'a pas pu être enregistré : ' + (e.message || e), 'error', 6000);
         await loadLifts().catch(() => {});
       } finally { liftsBusy = false; if (pendingLifts) { lifts = pendingLifts; pendingLifts = null; } renderLifts(); }
     }
-
     onFirebaseReady(initMeteoLifts);
   </script>
 </body>

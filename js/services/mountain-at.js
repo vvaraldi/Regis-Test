@@ -11,7 +11,7 @@
  *        at       a Date
  *      -> [{ ...trail, status, openMode, note, how }] with how = 'log' (the last change up to then), 'before' (no change yet at that
  *         moment: the state is what the first LATER change started from) or 'current' (the log never mentions it: today's state is kept).
- *      A trail created after `at` is left out. A comment (note) comes back only for a downhill trail changed one at a time: the log keeps a
+ *      A trail created after `at` is left out. A comment (note) comes back only for a descent or a lift changed one at a time: the log keeps a
  *      sector or mountain action's reason ("Secteur ouvert en batch"), which was never a comment of the trail.
  *   MountainAt.weatherAt(records, at)           the latest reading recorded up to `at`, and how long before: { record, ageMs } or null
  *   MountainAt.firstLine(lines)                 the date of the oldest line (a Date), or null: before it the log knows nothing
@@ -41,8 +41,8 @@ const MountainAt = (() => {
       if (l) {
         copy.status = clean(l.to);
         copy.openMode = copy.status === 'open' ? mode(l.openMode) : null;
-        // only a downhill trail has a comment; the reason of a lift's change (Météo: "Vent faible") or of a sector action is not one
-        copy.note = (tr.kind === 'downhill' && l.mode === 'individual' && l.reason) ? String(l.reason) : '';
+        // only a descent or a lift has a comment; the reason of a sector or mountain action is not one
+        copy.note = ((tr.kind === 'downhill' || tr.kind === 'lift') && l.mode === 'individual' && l.reason) ? String(l.reason) : '';
         copy.how = 'log';
       } else if (f) {
         copy.status = clean(f.from);

@@ -119,7 +119,7 @@
       el('mountain-stats').innerHTML = statsHtml;
       el('mountain-stats').hidden = !statsHtml;
       el('legend').hidden = !allTrails.length;
-      el('legend-progressive').hidden = !allTrails.some(t => TrailService.kindOf(t) === 'downhill');
+      el('legend-progressive').hidden = !allTrails.some(t => TrailService.modesOf(t).includes('progressive'));
       const times = allTrails.map(t => t.lastUpdated && t.lastUpdated.toDate ? t.lastUpdated.toDate().getTime() : 0).filter(Boolean);
       el('last-update').textContent = times.length ? formatDateTime(new Date(Math.max(...times))) : '--';
     }

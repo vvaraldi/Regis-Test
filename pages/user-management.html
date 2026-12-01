@@ -2293,7 +2293,7 @@
     // trails: the trails of today, by id (the log does not keep whether a downhill trail is a piste, a sous-bois or a parc)
     function statusLogCsvRows(lines, trails) {
       const word = (l, side) => TrailService.logWord(l, side, (trails || {})[l.trailId]);
-      const actions = { status: 'Statut', detail: 'État de la piste ou commentaire', ignore: 'Recommandation ignorée' };
+      const actions = { status: 'Statut', detail: 'État ou commentaire', ignore: 'Recommandation ignorée' };
       const modes = { individual: 'Un sentier', sector: 'Un secteur', mountain: 'Toute la montagne' };
       const apps = { regis: 'Régis gère', meteo: 'Remontées & Météo' };
       return lines.map(l => ({

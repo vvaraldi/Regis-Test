@@ -1,0 +1,25 @@
+/* The windows of Régis gère and Remontées (.rg-modal), and the window that changes a state (js/services/status-window.js) */
+.rg-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem; }
+.rg-modal.show { display: flex; }
+.rg-modal__content { background: var(--theme-surface); border-radius: var(--radius-lg, 12px); max-width: 600px; width: 100%; max-height: 90vh; overflow: auto; }
+.rg-modal__header { display: flex; align-items: center; justify-content: space-between; padding: 1rem; border-bottom: 1px solid var(--theme-border); }
+.rg-modal__title { margin: 0; font-size: 1.15rem; }
+.rg-modal__close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--theme-text-secondary); }
+.rg-modal__body { padding: 1rem; }
+
+/* the new state on the left, the comment on the right */
+.rg-state-modal .rg-modal__content { max-width: 620px; }
+.rg-state__cols { display: flex; gap: 1rem; }
+.rg-state__col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rg-state__col--states { flex: 1.25; }
+.rg-state__label { font-size: 0.85rem; color: var(--theme-text-secondary); margin-bottom: 0.35rem; }
+.rg-state__opts { display: flex; flex-direction: column; gap: 0.5rem; }
+.rg-state__gap { height: 0.9rem; }
+.rg-state__opt { border: 1px solid var(--theme-border); border-radius: 8px; padding: 0.6rem 0.5rem; background: var(--theme-surface); cursor: pointer; font: inherit; color: inherit; text-align: center; }
+.rg-state__opt:hover { border-color: var(--theme-text-secondary); }
+.rg-state__opt[aria-checked="true"] { border: 2px solid var(--theme-accent-dark, #115e59); background: rgba(var(--theme-accent-rgb, 15,118,110), 0.1); font-weight: 600; padding: calc(0.6rem - 1px) calc(0.5rem - 1px); }
+.rg-state__note { flex: 1; min-height: 11rem; resize: none; width: 100%; box-sizing: border-box; }
+.rg-state__foot { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.rg-state__hint { font-size: 0.75rem; color: var(--theme-text-secondary); text-align: right; margin: 0.5rem 0 0; }
+.rg-state__now { font-size: 0.85rem; color: var(--theme-text-secondary); margin: 0 0 0.75rem; }
+@media (max-width: 520px) { .rg-state__cols { flex-direction: column; } .rg-state__note { min-height: 5rem; } }

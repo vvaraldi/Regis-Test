@@ -12,8 +12,8 @@
  *                             - always the OPPOSITE of the trail's status (an inspection that agrees with the status
  *                             clears it); a newer inspection replaces an older recommendation.
  *
- * trails/{id}.openMode, note   downhill trails only: the sub-state of an open piste ('groomed' = Ouvert damé, 'progressive' = Ouverture
- *                             progressive; none = Ouvert non damé; sous-bois and parc à neige have none) and a free comment
+ * trails/{id}.openMode, note   descents and lifts: the sub-state of an open piste or lift ('groomed' = Ouvert damé, 'progressive' = Ouverture
+ *                             progressive, the only one of a lift; none = Ouvert (non damé); sous-bois and parc à neige have none) and a free comment
  *                             (<= 200 characters), both kept until the next change of status or of the window (a new status clears them).
  *
  * trail_inspections/{id}.recommendationOutcome  written when the manager decides what to do with that inspection's recommendation:
@@ -22,7 +22,7 @@
  *
  * status_log/{id}
  *   network, trailId, trailName, trailNumber, kind, sector, sectorName   what was changed
- *   action       'status' (the status was switched) | 'detail' (same status, the sub-state or the comment of a downhill trail changed)
+ *   action       'status' (the status was switched) | 'detail' (same status, the sub-state or the comment changed)
  *                | 'ignore' (a recommendation was dismissed, the status stays)
  *   from, to     the status before and after ('open' | 'closed' | 'unknown')
  *   openMode, fromOpenMode   the sub-state after / before ('groomed' | 'progressive'): only present when there is one
@@ -170,7 +170,7 @@ const StatusService = (() => {
   }
 
   /**
-   * One downhill trail, in the window of Régis gère: the new status, the sub-state when it is open ('groomed' | 'progressive' | null =
+   * One descent or lift, in the state window (status-window.js): the new status, the sub-state when it is open ('groomed' | 'progressive' | null =
    * plain "Ouvert") and a free comment (kept until the next change). Written even when the status stays the same (Ouvert -> Ouvert damé,
    * or only the comment changed); nothing is written when nothing differs. Recommendation: accepted when it says the new status, like change().
    * The log line says what the person typed (reason); its action is 'status' when the status switched, else 'detail'.

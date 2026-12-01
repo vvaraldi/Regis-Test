@@ -247,7 +247,7 @@ const APP_CONFIG = {
       issues: ['Ornières / érosion importante', 'Arbres/branches tombés sur le sentier', 'Pont/passerelle endommagé', 'Obstacle technique endommagé (saut, module, virage relevé)', 'Signalisation manquante/endommagée', 'Boue excessive / sentier détrempé'] },
     // Lifts (Remontées mécaniques): listed so reports can be filed against them; no difficulty,
     // never inspected (see inspectionKinds)
-    lift:     { label: 'Remontée', idPrefix: 'lift',  map: 'ski-downhill', geoMap: 'ski-downhill-geo' }
+    lift:     { label: 'Remontée', idPrefix: 'lift',  map: 'ski-downhill', geoMap: 'ski-downhill-geo', openModes: ['progressive'] }   // Fermé, Ouvert, Ouverture progressive
   },
   difficulties: {
     'green':        { label: 'Verte',        icon: '🟢' },
@@ -268,7 +268,7 @@ const APP_CONFIG = {
   },
   // What a PISTE can be once it is open (trails/{id}.openMode; none = "Ouvert non damé", see trailTypes.piste). Régis gère
   // and the public pages show 'progressive' in orange (not fully open yet: to be updated once it is). Sous-bois and
-  // Parc à neige have no such state: an openMode they still carry is ignored.
+  // Parc à neige have no such state: an openMode they still carry is ignored. A LIFT can be 'progressive' (trailKinds.lift.openModes).
   openModes: {
     groomed:     { label: 'Ouvert damé' },
     progressive: { label: 'Ouverture progressive' }

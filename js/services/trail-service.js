@@ -138,13 +138,19 @@ const TrailService = (function () {
     return !!type && !!APP_CONFIG.trailTypes[type].plainOpenLabel;
   }
 
-  /** 'groomed' | 'progressive' for an open piste in one of those states, else null (non damé, closed, sous-bois, parc, other kinds) */
-  function openModeOf(trail) {
-    if (!trail || trail.status !== 'open' || !hasOpenModes(trail)) return null;
-    return APP_CONFIG.openModes[trail.openMode] ? trail.openMode : null;
+  /** The sub-states (keys of APP_CONFIG.openModes) it can have once open: a piste all of them, a lift 'progressive' (config), else none */
+  function modesOf(trail) {
+    if (hasOpenModes(trail)) return Object.keys(APP_CONFIG.openModes);
+    return trail ? (APP_CONFIG.trailKinds[kindOf(trail)].openModes || []) : [];
   }
 
-  /** The words of the status of a trail: "Ouvert damé", "Ouvert non damé", "Ouverture progressive" (pistes), "Ouvert", "Fermé", "Inconnu" */
+  /** The sub-state of an open piste or lift ('groomed' | 'progressive'), else null (non damé, closed, sous-bois, parc, other kinds) */
+  function openModeOf(trail) {
+    if (!trail || trail.status !== 'open') return null;
+    return modesOf(trail).includes(trail.openMode) ? trail.openMode : null;
+  }
+
+  /** The words of the status of a trail: "Ouvert damé", "Ouvert non damé", "Ouverture progressive" (pistes, lifts), "Ouvert", "Fermé", "Inconnu" */
   function statusWord(trail) {
     const mode = openModeOf(trail);
     if (mode) return APP_CONFIG.openModes[mode].label;
@@ -217,6 +223,6 @@ const TrailService = (function () {
     return `${prefix}_${Math.max(0, ...used) + 1}`;
   }
 
-  return { kindOf, kindLabel, scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, openModeOf, statusWord, logWord, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
+  return { kindOf, kindLabel, scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
 })();
 window.TrailService = TrailService;

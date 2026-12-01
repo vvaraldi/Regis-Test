@@ -35,7 +35,7 @@ const StatusListView = (() => {
     const diff = TrailService.difficultyOf(t) ? TrailService.difficultyLabel(TrailService.difficultyOf(t)) : '';
     // an open piste is "Ouvert damé" or "Ouvert non damé" (green) or in "Ouverture progressive" (orange, as in Régis gère); the comment of the manager goes under the name
     const mode = TrailService.openModeOf(t), word = TrailService.statusWord(t);
-    const long = status === 'open' && TrailService.hasOpenModes(t);   // the longer words of a piste: a narrower pill, on two lines
+    const long = status === 'open' && (TrailService.hasOpenModes(t) || !!mode);   // the longer words (piste, lift in progressive): a narrower pill, on two lines
     const note = TrailService.noteOf(t);
     const extra = options && options.noteFor ? options.noteFor(t) : '';
     return `<div class="pl-row"><span class="pl-num">${esc(TrailService.markerLabel(t))}</span>`

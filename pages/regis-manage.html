@@ -8,6 +8,7 @@
   <title>Régis gère</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏔️</text></svg>">
   <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/status-window.css">
   <style>
     /* The dashboard of the mountain manager: every trail and lift by sector, one click to switch its status */
     .rg-mountain { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: space-between; margin-bottom: 1rem; }
@@ -48,13 +49,6 @@
     .rg-filter-box label { display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; font-size: 0.9rem; }
 
     /* the last inspection of a trail, in a window */
-    .rg-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem; }
-    .rg-modal.show { display: flex; }
-    .rg-modal__content { background: var(--theme-surface); border-radius: var(--radius-lg, 12px); max-width: 600px; width: 100%; max-height: 90vh; overflow: auto; }
-    .rg-modal__header { display: flex; align-items: center; justify-content: space-between; padding: 1rem; border-bottom: 1px solid var(--theme-border); }
-    .rg-modal__title { margin: 0; font-size: 1.15rem; }
-    .rg-modal__close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--theme-text-secondary); }
-    .rg-modal__body { padding: 1rem; }
     .rg-detail { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--theme-border); }
     .rg-detail__label { color: var(--theme-text-secondary); }
     .rg-tags { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.3rem; }
@@ -107,23 +101,6 @@
     .rg-mode--progressive { background: rgba(245,158,11,0.2); color: #92400e; font-weight: 600; }
     .rg-comment { flex-basis: 100%; font-size: 0.75rem; line-height: 1.15; color: var(--theme-text-secondary); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rg-count--prog strong { color: #b45309; }
-
-    /* the window of a downhill trail: the new state on the left, the comment on the right */
-    .rg-state-modal .rg-modal__content { max-width: 620px; }
-    .rg-state__cols { display: flex; gap: 1rem; }
-    .rg-state__col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    .rg-state__col--states { flex: 1.25; }
-    .rg-state__label { font-size: 0.85rem; color: var(--theme-text-secondary); margin-bottom: 0.35rem; }
-    .rg-state__opts { display: flex; flex-direction: column; gap: 0.5rem; }
-    .rg-state__gap { height: 0.9rem; }
-    .rg-state__opt { border: 1px solid var(--theme-border); border-radius: 8px; padding: 0.6rem 0.5rem; background: var(--theme-surface); cursor: pointer; font: inherit; color: inherit; text-align: center; }
-    .rg-state__opt:hover { border-color: var(--theme-text-secondary); }
-    .rg-state__opt[aria-checked="true"] { border: 2px solid var(--theme-accent-dark, #115e59); background: rgba(var(--theme-accent-rgb, 15,118,110), 0.1); font-weight: 600; padding: calc(0.6rem - 1px) calc(0.5rem - 1px); }
-    .rg-state__note { flex: 1; min-height: 11rem; resize: none; width: 100%; box-sizing: border-box; }
-    .rg-state__foot { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
-    .rg-state__hint { font-size: 0.75rem; color: var(--theme-text-secondary); text-align: right; margin: 0.5rem 0 0; }
-    .rg-state__now { font-size: 0.85rem; color: var(--theme-text-secondary); margin: 0 0 0.75rem; }
-    @media (max-width: 520px) { .rg-state__cols { flex-direction: column; } .rg-state__note { min-height: 5rem; } }
 
     /* the arrow beside the status: a recommendation to change it (green = open, red = close); clicking it ignores the recommendation */
     .rg-arrow { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid; background: #fff; font-size: 0.75rem; line-height: 1; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
@@ -193,38 +170,6 @@
     </div>
   </div>
 
-  <!-- The state of a downhill trail and a comment. A piste: Fermé, Ouvert damé, Ouvert non damé, Ouverture progressive;
-       a sous-bois or a parc à neige: Fermé, Ouvert (openState shows the right ones) -->
-  <div class="rg-modal rg-state-modal" id="state-modal" role="dialog" aria-modal="true" aria-labelledby="state-title">
-    <div class="rg-modal__content">
-      <div class="rg-modal__header"><h3 class="rg-modal__title" id="state-title">-</h3><button type="button" class="rg-modal__close" id="state-close" aria-label="Fermer">×</button></div>
-      <div class="rg-modal__body">
-        <p class="rg-state__now" id="state-now"></p>
-        <div class="rg-state__cols">
-          <div class="rg-state__col rg-state__col--states">
-            <div class="rg-state__label" id="state-label">Nouvel état</div>
-            <div class="rg-state__opts" id="state-opts" role="radiogroup" aria-labelledby="state-label">
-              <button type="button" class="rg-state__opt" role="radio" data-state="closed">Fermé</button>
-              <div class="rg-state__gap" aria-hidden="true"></div>
-              <button type="button" class="rg-state__opt" role="radio" data-state="groomed">Ouvert damé</button>
-              <button type="button" class="rg-state__opt" role="radio" data-state="open">Ouvert</button>
-              <button type="button" class="rg-state__opt" role="radio" data-state="progressive">Ouverture progressive</button>
-            </div>
-          </div>
-          <div class="rg-state__col">
-            <label class="rg-state__label" for="state-note">Commentaire (facultatif)</label>
-            <textarea class="form-input rg-state__note" id="state-note" maxlength="200" placeholder="Ex : surface dure en bas, éviter la gauche"></textarea>
-          </div>
-        </div>
-        <div class="rg-state__foot">
-          <button type="button" class="btn btn-secondary" id="state-cancel">Annuler</button>
-          <button type="button" class="btn btn-primary" id="state-save">Enregistrer</button>
-        </div>
-        <p class="rg-state__hint">Entrée enregistre · double-clic sur un état enregistre · Échap annule</p>
-      </div>
-    </div>
-  </div>
-
   <div id="status-messages"></div>
 
   <script src="../js/core/utils.js"></script>
@@ -235,6 +180,7 @@
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/status-service.js"></script>
+  <script src="../js/services/status-window.js"></script>
   <script src="../js/core/live-listener.js"></script>
   <script>
     // Régis gère - the dashboard of the mountain manager.
@@ -324,7 +270,7 @@
     let live = null, extrasLoaded = false, lastStampAt = null, lastChanges = [], changesTimer = null, liveState = 'live';
     const hm = d => d.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
     const recKey = t => { const r = recOf(t); return r ? r.status : ''; };
-    const detailKey = t => (TrailService.openModeOf(t) || '') + '|' + TrailService.noteOf(t);   // sub-state and comment of a downhill trail
+    const detailKey = t => (TrailService.openModeOf(t) || '') + '|' + TrailService.noteOf(t);   // sub-state and comment of a descent or a lift
 
     function renderLiveNote() {
       const note = el('live-note');
@@ -436,19 +382,19 @@
       const arrow = rec
         ? `<button type="button" class="rg-arrow rg-arrow--${rec.status}" data-act="ignore" data-id="${esc(t.id)}" title="${rec.status === 'open' ? 'Une inspection recommande d\'ouvrir' : 'Une inspection recommande de fermer'}. Cliquer pour ignorer la recommandation." aria-label="Ignorer la recommandation">${rec.status === 'open' ? '▲' : '▼'}</button>`
         : '<span class="rg-arrow-slot"></span>';
-      // a downhill trail has a comment and its status button opens a window; an open piste also says damé, non damé or progressive
-      const isDown = TrailService.kindOf(t) === 'downhill';
+      // a descent or a lift has a comment and its status button opens a window; an open piste also says damé, non damé or progressive
+      const hasWindow = ['downhill', 'lift'].includes(TrailService.kindOf(t));
       const mode = TrailService.openModeOf(t), word = TrailService.statusWord(t), comment = TrailService.noteOf(t);
-      const tag = status === 'open' && TrailService.hasOpenModes(t) ? (mode || 'ungroomed') : '';
+      const tag = status === 'open' && TrailService.hasOpenModes(t) ? (mode || 'ungroomed') : (mode || '');   // a lift: only 'progressive'
       const modeTag = tag ? `<span class="rg-mode rg-mode--${tag}">${esc(word)}</span>` : '';
       const commentHtml = comment ? `<span class="rg-comment" title="${esc(comment)}">${esc(comment)}</span>` : '';
       const dotClass = mode === 'progressive' ? 'progressive' : status;
-      const dotTitle = isDown ? `${word} - cliquer pour changer l'état` : `${STATUS_WORD[status]} - cliquer pour ${status === 'open' ? 'fermer' : 'ouvrir'}`;
+      const dotTitle = hasWindow ? `${word} - cliquer pour changer l'état` : `${STATUS_WORD[status]} - cliquer pour ${status === 'open' ? 'fermer' : 'ouvrir'}`;
       return `<div class="rg-row${rec ? ' rg-row--reco' : ''}" data-id="${esc(t.id)}">
         <span class="rg-num">${esc(TrailService.markerLabel(t))}</span>
         <span class="rg-main"><span class="rg-name">${esc(t.name || t.id)}</span>${modeTag}${note}${commentHtml}</span>
         ${arrow}
-        <button type="button" class="rg-status rg-status--${dotClass}" data-act="${isDown ? 'state' : 'toggle'}" data-id="${esc(t.id)}" title="${esc(dotTitle)}" aria-label="${esc(dotTitle)}"${isDown ? ' aria-haspopup="dialog"' : ''}></button>
+        <button type="button" class="rg-status rg-status--${dotClass}" data-act="${hasWindow ? 'state' : 'toggle'}" data-id="${esc(t.id)}" title="${esc(dotTitle)}" aria-label="${esc(dotTitle)}"${hasWindow ? ' aria-haspopup="dialog"' : ''}></button>
       </div>`;
     }
     /** The two round buttons (close all, open all) of a sector box, or of one of its sub-groups (type) */
@@ -570,50 +516,18 @@
       });
     }
 
-    // ---- the window of a downhill trail: new state + comment ----
-    let stateTrail = null, stateChoice = '', stateTouched = false;
-    const STATE_STATUS = { closed: 'closed', open: 'open', groomed: 'open', progressive: 'open' };
-    /** The state of a trail as one of the four choices of the window */
-    const stateKey = t => statusOf(t) === 'open' ? (TrailService.openModeOf(t) || 'open') : (statusOf(t) === 'closed' ? 'closed' : '');
-    function chooseState(key) {
-      stateChoice = key;
-      document.querySelectorAll('#state-opts .rg-state__opt').forEach(b => b.setAttribute('aria-checked', b.dataset.state === key ? 'true' : 'false'));
-      // the comment follows the current state until the manager types: a new status starts with an empty one
-      if (!stateTouched && stateTrail) el('state-note').value = STATE_STATUS[key] === statusOf(stateTrail) ? TrailService.noteOf(stateTrail) : '';
-    }
+    // ---- the window of a descent or a lift: new state + comment (js/services/status-window.js) ----
     function openState(id) {
       const t = trails.find(x => x.id === id);
-      if (!t) return;
-      stateTrail = t; stateTouched = false;
-      el('state-title').textContent = `${TrailService.markerLabel(t)} · ${t.name || t.id}`;
-      el('state-now').textContent = 'Actuellement : ' + TrailService.statusWord(t) + (TrailService.noteOf(t) ? ' · ' + TrailService.noteOf(t) : '');
-      // the choices of this trail: damé / non damé / progressive for a piste, only Ouvert for a sous-bois or a parc à neige
-      const piste = TrailService.hasOpenModes(t);
-      document.querySelectorAll('#state-opts [data-state]').forEach(b => {
-        const key = b.dataset.state;
-        if (APP_CONFIG.openModes[key]) b.hidden = !piste;
-        if (key === 'open') b.textContent = piste ? APP_CONFIG.trailTypes.piste.plainOpenLabel : STATUS_WORD.open;
-      });
-      chooseState(statusOf(t) === 'open' ? 'closed' : (openModeFor(t) || 'open'));   // the opposite of what it is now; a piste opens damé
-      el('state-modal').classList.add('show');
-      const first = document.querySelector(`#state-opts [data-state="${stateChoice}"]`);
-      if (first) first.focus();
+      if (t) StatusWindow.open(t, { openAs: openModeFor(t) });   // a piste opens damé
     }
-    function closeState() { el('state-modal').classList.remove('show'); stateTrail = null; }
-    function saveState(key) {
-      const t = stateTrail;
-      if (!t || busy) return;
-      const choice = key || stateChoice;
-      const status = STATE_STATUS[choice];
-      if (!status) return;
-      const detail = { status, openMode: choice === 'groomed' || choice === 'progressive' ? choice : null, note: el('state-note').value };
-      closeState();
+    function saveState(t, detail) {
       run(async () => {
         const result = await StatusService.update(db, firebase, t, detail, context('individual', null));
         if (result.changed) {
           const rec = t.recommendation;
-          t.status = status; t.openMode = detail.openMode; t.note = String(detail.note).replace(/\s+/g, ' ').trim() || null; t.lastUpdated = new Date();
-          if (rec && rec.status === status) t.recommendation = null;
+          t.status = detail.status; t.openMode = detail.openMode; t.note = String(detail.note).replace(/\s+/g, ' ').trim() || null; t.lastUpdated = new Date();
+          if (rec && rec.status === detail.status) t.recommendation = null;
         }
       });
     }
@@ -679,15 +593,8 @@
       el('group-filter').addEventListener('change', e => { const g = e.target.dataset.group; if (g) { hiddenGroups[g] = !e.target.checked; render(); } });
       el('insp-close').addEventListener('click', closeInspection);
       el('insp-modal').addEventListener('click', e => { if (e.target.id === 'insp-modal') closeInspection(); });
-      el('state-close').addEventListener('click', closeState);
-      el('state-cancel').addEventListener('click', closeState);
-      el('state-save').addEventListener('click', () => saveState());
-      el('state-modal').addEventListener('click', e => { if (e.target.id === 'state-modal') closeState(); });
-      el('state-opts').addEventListener('click', e => { const b = e.target.closest('[data-state]'); if (b) chooseState(b.dataset.state); });
-      el('state-opts').addEventListener('dblclick', e => { const b = e.target.closest('[data-state]'); if (b) saveState(b.dataset.state); });   // double-click on a state saves it
-      el('state-note').addEventListener('input', () => { stateTouched = true; });
-      el('state-modal').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.id !== 'state-cancel' && e.target.id !== 'state-close') { e.preventDefault(); saveState(e.target.dataset && e.target.dataset.state); } });
-      document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeInspection(); closeState(); } });
+      StatusWindow.attach({ onSave: saveState });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeInspection(); });
       checkAuthStatus({
         requireAuth: true,
         requiredPermission: 'allowRegis',
