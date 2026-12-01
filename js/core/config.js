@@ -273,6 +273,18 @@ const APP_CONFIG = {
     groomed:     { label: 'Ouvert damé' },
     progressive: { label: 'Ouverture progressive' }
   },
+  // The INTERNAL technical codes of a lift stop (js/services/lift-service.js), in the order of the buttons; never public. The first one is
+  // the normal state. ends: closes the incident. motor: ask which motor. bypass: 'optional' (dérivation or not) | 'always'.
+  // timerMinutes: a countdown; again: the choice that restarts it. A new code is one line here.
+  liftCodes: [
+    { id: 'vert',   label: 'Vert',   color: '#97c459', ink: '#173404', ends: true },
+    { id: 'jaune',  label: 'Jaune',  color: '#ffe066', ink: '#412402', timerMinutes: 15, again: 'Maintenu 15 min' },
+    { id: 'bleu',   label: 'Bleu',   color: '#85b7eb', ink: '#042c53', motor: true, bypass: 'optional' },
+    { id: 'mauve',  label: 'Mauve',  color: '#afa9ec', ink: '#26215c', motor: true, bypass: 'always' },
+    { id: 'orange', label: 'Orange', color: '#f7a04b', ink: '#412402' },
+    { id: 'rouge',  label: 'Rouge',  color: '#f09595', ink: '#501313', ends: true }
+  ],
+  liftMotors: { electrique: 'Moteur électrique', secours: 'Moteur de secours' },
   // The difficulties each kind of trail can have, easiest first
   difficultyScales: {
     uphill:   ['green', 'blue', 'black'],
@@ -401,6 +413,8 @@ Object.freeze(APP_CONFIG.trailKinds);
 Object.freeze(APP_CONFIG.trailTypes);
 Object.freeze(APP_CONFIG.liftTypes);
 Object.freeze(APP_CONFIG.openModes);
+Object.freeze(APP_CONFIG.liftCodes);
+Object.freeze(APP_CONFIG.liftMotors);
 Object.freeze(APP_CONFIG.difficulties);
 Object.freeze(APP_CONFIG.difficultyScales);
 Object.freeze(APP_CONFIG.labels);

@@ -24,6 +24,29 @@
     .lf-status--progressive { background: #f59e0b; color: #1f2937; }   /* open, but not fully (after --open) */
     .lf-status--unknown { background: #6b7280; }
     .lf-hint { margin: 0 0 0.75rem; color: var(--theme-text-secondary); font-size: 0.9rem; }
+    main.main .content-section { margin-bottom: 0.6rem; }
+
+    /* the internal technical state: one line per lift, and the panel of the lift being updated under them */
+    .lt-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.3rem 0.25rem; border-bottom: 1px solid var(--theme-border, #e5e7eb); }
+    .lt-main { flex: 1; min-width: 10rem; }
+    .lt-sub { display: block; font-size: 0.75rem; color: var(--theme-text-secondary); overflow-wrap: anywhere; }
+    .lt-code { border-radius: 999px; padding: 0.15rem 0.7rem; font-weight: 700; font-size: 0.78rem; }
+    .lt-code--late { animation: lt-late 1s step-start infinite; outline: 3px solid #dc2626; }
+    @keyframes lt-late { 50% { outline-color: transparent; } }
+    @media (prefers-reduced-motion: reduce) { .lt-code--late { animation: none; } }
+    .lt-panel { border: 2px solid var(--theme-border, #e5e7eb); border-radius: 10px; padding: 0.75rem; margin-top: 0.75rem; }
+    .lt-panel h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .lt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; }
+    .lt-label { width: 7rem; font-size: 0.85rem; color: var(--theme-text-secondary); }
+    .lt-opt { border: 2px solid transparent; border-radius: 999px; padding: 0.3rem 0.8rem; font: inherit; font-size: 0.85rem; cursor: pointer; background: var(--theme-surface); color: inherit; box-shadow: 0 0 0 1px var(--theme-border, #d1d5db); }
+    .lt-opt[aria-pressed="true"] { border-color: var(--theme-text, #111827); font-weight: 700; }
+    .lt-line .form-input { flex: 1; min-width: 10rem; }
+    .lt-line #lt-time { flex: 0 0 8rem; min-width: 0; }
+    .lt-public { font-size: 0.85rem; }
+    .lt-error { color: var(--color-danger, #b91c1c); font-size: 0.875rem; margin: 0 auto 0 0; }
+    .lt-mech { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; padding: 0.15rem 0.3rem 0.15rem 0.75rem; background: var(--theme-bg, #f3f4f6); border: 1px solid var(--theme-border, #e5e7eb); font-size: 0.85rem; }
+    .lt-mech button { border: 0; background: none; cursor: pointer; font-size: 1rem; line-height: 1; color: inherit; padding: 0.1rem 0.3rem; }
+    @media (max-width: 520px) { .lt-label { width: 100%; } }
   </style>
 </head>
 <body data-theme="light" data-module="meteo" data-nav="meteo" data-feature="weather" data-page="meteo-lifts">
@@ -36,13 +59,39 @@
   <!-- Main Content -->
   <main id="main-content" class="main" style="display: none;">
     <h1 class="sr-only">Remontées</h1>   <!-- the page title for assistive technology (no visible change) -->
-    <!-- The status of the lifts, switched here by the Météo person (lifts only) -->
+    <!-- 1. The public state of the lifts, changed here by the Météo person (lifts only) -->
     <section class="content-section" id="lifts-section" hidden>
       <div class="section-card">
-        <div class="section-card__header"><h2 class="section-card__title">🚠 Remontées</h2></div>
+        <div class="section-card__header"><h2 class="section-card__title">🚠 État public</h2></div>
         <div class="section-card__body">
           <div class="lf-list" id="lifts-list"></div>
           <p class="lf-hint" id="lifts-empty" hidden>Aucune remontée n'est configurée pour le moment.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. The internal technical state: colour codes, mechanics, private notes. Never public -->
+    <section class="content-section" id="tech-section" hidden>
+      <div class="section-card">
+        <div class="section-card__header"><h2 class="section-card__title">🔧 État technique <small>(interne)</small></h2></div>
+        <div class="section-card__body">
+          <p class="lt-error" id="tech-problem" role="alert" hidden>L'état technique ne peut pas être lu (les règles Firebase à jour sont-elles publiées ?).</p>
+          <div id="tech-list"></div>
+          <div class="lt-panel" id="tech-panel" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. The mechanics: names only (they are not users of the app) -->
+    <section class="content-section" id="mech-section" hidden>
+      <div class="section-card">
+        <div class="section-card__header"><h2 class="section-card__title">🧑‍🔧 Mécaniciens</h2></div>
+        <div class="section-card__body">
+          <div class="lt-line" id="mech-list"></div>
+          <form class="lt-line" id="mech-form">
+            <input type="text" class="form-input" id="mech-name" maxlength="60" placeholder="Nom" aria-label="Nom du mécanicien" style="flex:0 1 16rem" autocomplete="off">
+            <button type="submit" class="btn btn-secondary btn-sm">Ajouter</button>
+          </form>
         </div>
       </div>
     </section>
@@ -61,6 +110,7 @@
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/status-service.js"></script>
   <script src="../js/services/status-window.js"></script>
+  <script src="../js/services/lift-service.js"></script>
   <script src="../js/core/live-listener.js"></script>
 
   <script>
@@ -79,6 +129,7 @@
           }
           StatusWindow.attach({ onSave: saveLift });
           el('lifts-list').addEventListener('click', e => { const b = e.target.closest('[data-lift]'); const lift = b && !liftsBusy && lifts.find(l => l.id === b.dataset.lift); if (lift) StatusWindow.open(lift); });
+          initTechnical();
           startLiftsLive();
         }
       });
@@ -97,6 +148,7 @@
           + `<button type="button" class="lf-status lf-status--${look}" data-lift="${escapeHtml(l.id)}" ${liftsBusy ? 'disabled' : ''} aria-haspopup="dialog" title="${escapeHtml(word)} - cliquer pour changer l'état">${status === 'unknown' ? '' : '● '}${escapeHtml(word)}</button></div>`;
       }).join('');
       el('lifts-empty').hidden = lifts.length > 0;
+      renderTech();
     }
 
     const liftsOf = snap => {
@@ -147,6 +199,186 @@
         await loadLifts().catch(() => {});
       } finally { liftsBusy = false; if (pendingLifts) { lifts = pendingLifts; pendingLifts = null; } renderLifts(); }
     }
+    // ---- The internal technical state (LiftService): colour codes, mechanics, private notes. Never public ----
+    let techStates = {};     // lift id -> its state document (none: Vert)
+    let mechanics = [];      // the list of names, active or not
+    let draft = null;        // the panel: { liftId, code, motor, bypass, extend, mechanics:Set, note, time, timeTouched, publicDetail, error, saving }
+    const me = () => ({ uid: currentUser.uid, name: (window.currentUserData && window.currentUserData.name) || currentUser.email || '' });
+    const toDate = v => v && typeof v.toDate === 'function' ? v.toDate() : (v instanceof Date ? v : null);
+    const pad = n => String(n).padStart(2, '0');
+    const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const activeNames = () => mechanics.filter(m => m.active !== false).map(m => m.name).sort((a, b) => a.localeCompare(b, 'fr'));
+
+    function initTechnical() {
+      el('tech-list').addEventListener('click', e => { const b = e.target.closest('[data-update]'); if (b) openPanel(b.dataset.update); });
+      el('tech-panel').addEventListener('click', onPanelClick);
+      el('tech-panel').addEventListener('input', e => {
+        if (!draft) return;
+        if (e.target.id === 'lt-note') draft.note = e.target.value;
+        if (e.target.id === 'lt-time') { draft.time = e.target.value; draft.timeTouched = true; }
+      });
+      el('mech-form').addEventListener('submit', addName);
+      el('mech-list').addEventListener('click', e => { const b = e.target.closest('[data-remove]'); if (b) removeName(b.dataset.remove); });
+      const problem = error => { console.warn('Lifts: the technical state cannot be read.', error); el('tech-section').hidden = false; el('tech-problem').hidden = false; };
+      LiveListener.watch(() => db.collection(LiftService.STATE).where('network', '==', Network.current()), snap => {
+        techStates = {};
+        snap.forEach(doc => { techStates[doc.id] = { id: doc.id, ...doc.data() }; });
+        el('tech-section').hidden = false; el('tech-problem').hidden = true; renderTech();
+      }, problem);
+      LiveListener.watch(() => db.collection(LiftService.MECHANICS), snap => {
+        mechanics = [];
+        snap.forEach(doc => mechanics.push({ id: doc.id, ...doc.data() }));
+        el('mech-section').hidden = false; renderMechanics(); if (draft) renderPanel();
+      }, problem);
+      setInterval(tick, 1000);
+    }
+
+    /** The words of the countdown of a Jaune: "reste 08:12" or "dépassé de 02:05" */
+    function timerText(left) {
+      const s = Math.round(Math.abs(left) / 1000);
+      return `${left >= 0 ? 'reste' : 'dépassé de'} ${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+    }
+    function tick() {
+      document.querySelectorAll('#tech-list [data-timer]').forEach(pill => {
+        const left = LiftService.timeLeft(techStates[pill.dataset.timer], Date.now());
+        if (left === null) return;
+        pill.querySelector('.lt-left').textContent = timerText(left);
+        pill.classList.toggle('lt-code--late', left < 0);
+      });
+    }
+
+    function renderTech() {
+      const list = lifts.filter(LiftService.hasCodes);
+      el('tech-list').innerHTML = list.map(l => {
+        const s = techStates[l.id], code = LiftService.codeOf(s && s.code), since = s && toDate(s.since);
+        const about = s ? [(s.mechanics || []).join(', '), since ? 'depuis ' + (since.toDateString() === new Date().toDateString() ? hm(since) : since.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) + ' ' + hm(since)) : '', s.note ? '« ' + s.note + ' »' : ''].filter(Boolean).join(' · ') : '';
+        const left = LiftService.timeLeft(s, Date.now());
+        return `<div class="lt-row" data-id="${escapeHtml(l.id)}"><span class="lt-main"><span class="lt-name">${escapeHtml(l.name || l.id)}</span>${about ? `<span class="lt-sub">${escapeHtml(about)}</span>` : ''}</span>`
+          + `<span class="lt-code${left !== null && left < 0 ? ' lt-code--late' : ''}" style="background:${code.color};color:${code.ink}" title="${escapeHtml(LiftService.describe(s || { code: code.id }))}"${left !== null ? ` data-timer="${escapeHtml(l.id)}"` : ''}>${escapeHtml(LiftService.describe(s || { code: code.id }))}${left !== null ? ` · <span class="lt-left">${timerText(left)}</span>` : ''}</span>`
+          + `<button type="button" class="btn btn-secondary btn-sm" data-update="${escapeHtml(l.id)}" aria-expanded="${draft && draft.liftId === l.id ? 'true' : 'false'}">Mettre à jour</button></div>`;
+      }).join('') || '<p class="lf-hint">Aucune remontée n\'est configurée pour le moment.</p>';
+    }
+
+    /** The panel opens on the current situation: the manager changes only what changed */
+    function openPanel(id) {
+      if (draft && draft.liftId === id) { closePanel(); return; }
+      const s = techStates[id] || {};
+      draft = { liftId: id, code: LiftService.codeOf(s.code).id, motor: s.motor || null, bypass: !!s.bypass, extend: false, mechanics: new Set(s.mechanics || []), note: '', time: hm(new Date()), timeTouched: false, publicDetail: null, error: '', saving: false };
+      renderTech(); renderPanel();
+      el('tech-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function closePanel() { draft = null; el('tech-panel').hidden = true; el('tech-panel').innerHTML = ''; renderTech(); }
+
+    function renderPanel() {
+      const box = el('tech-panel'), lift = draft && lifts.find(l => l.id === draft.liftId);
+      if (!lift) { box.hidden = true; return; }
+      const focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '';
+      const code = LiftService.codeOf(draft.code), current = LiftService.codeOf((techStates[lift.id] || {}).code).id;
+      const opt = (act, value, label, on) => `<button type="button" class="lt-opt" data-act="${act}" data-value="${escapeHtml(value)}" aria-pressed="${on ? 'true' : 'false'}">${escapeHtml(label)}</button>`;
+      const line = (label, inner) => `<div class="lt-line"><span class="lt-label">${label}</span>${inner}</div>`;
+      const names = [...new Set(activeNames().concat([...draft.mechanics]))];
+      let options = '';
+      if (code.motor) options += line('Moteur', Object.entries(APP_CONFIG.liftMotors).map(([id, label]) => opt('motor', id, label, draft.motor === id)).join(''));
+      if (code.bypass === 'optional') options += line('Dérivation', opt('bypass', 'no', 'Sans', !draft.bypass) + opt('bypass', 'yes', 'Avec', draft.bypass));
+      if (code.again && code.id === current) options += line('Précision', opt('extend', 'yes', code.again, draft.extend));
+      const pub = draft.publicDetail;
+      box.innerHTML = `<h3>${escapeHtml(lift.name || lift.id)}</h3>`
+        + line('Code', APP_CONFIG.liftCodes.map(c => `<button type="button" class="lt-opt" data-act="code" data-value="${c.id}" aria-pressed="${c.id === draft.code ? 'true' : 'false'}" style="background:${c.color};color:${c.ink}">${c.label}</button>`).join(''))
+        + options
+        + line('Mécaniciens', names.map(n => opt('mechanic', n, n, draft.mechanics.has(n))).join('') || '<span class="lf-hint" style="margin:0">Ajouter des noms dans la liste ci-dessous.</span>')
+        + line('Heure', `<input type="time" class="form-input" id="lt-time" aria-label="Heure du changement" value="${draft.time}">`)
+        + line('Note interne', `<input type="text" class="form-input" id="lt-note" maxlength="${LiftService.NOTE_MAX}" aria-label="Note interne" placeholder="Facultative, jamais publique" value="${escapeHtml(draft.note)}">`)
+        + (pub ? line('Public', `<span class="lt-public">${escapeHtml(TrailService.statusWord({ kind: 'lift', status: pub.status, openMode: pub.openMode }))}${pub.note.trim() ? ' · ' + escapeHtml(pub.note.trim()) : ''}</span><button type="button" class="btn btn-secondary btn-sm" data-act="public">Modifier</button>`) : '')
+        + `<div class="lt-line" style="justify-content:flex-end;margin-bottom:0"><p class="lt-error" role="alert">${escapeHtml(draft.error)}</p><button type="button" class="btn btn-secondary" data-act="cancel">Annuler</button><button type="button" class="btn btn-primary" data-act="save" ${draft.saving ? 'disabled' : ''}>Enregistrer</button></div>`;
+      box.hidden = false;
+      if (focus && el(focus)) el(focus).focus();
+    }
+
+    /** A new colour: "what does the public see?" (kept in the panel, written with the save) */
+    function askPublic() {
+      const lift = draft && lifts.find(l => l.id === draft.liftId);
+      if (!lift) return;
+      const asked = draft;
+      const shown = asked.publicDetail ? Object.assign({}, lift, asked.publicDetail) : lift;
+      StatusWindow.open(shown, { current: true, question: 'Que voit le public ?', onSave: (t, detail) => { if (draft === asked) { draft.publicDetail = detail; renderPanel(); } } });
+    }
+
+    function onPanelClick(e) {
+      const b = e.target.closest('[data-act]');
+      if (!b || !draft || draft.saving) return;
+      const act = b.dataset.act, value = b.dataset.value;
+      if (act === 'cancel') { closePanel(); return; }
+      if (act === 'save') { saveTechnical(); return; }
+      if (act === 'public') { askPublic(); return; }
+      draft.error = '';
+      let ask = false;
+      if (act === 'code' && value !== draft.code) {
+        const s = techStates[draft.liftId] || {}, current = LiftService.codeOf(s.code).id;
+        draft.code = value; draft.extend = false; draft.publicDetail = null;
+        draft.motor = value === current ? s.motor || null : null;
+        draft.bypass = value === current && !!s.bypass;
+        ask = value !== current;
+      }
+      if (act === 'motor') draft.motor = value;
+      if (act === 'bypass') draft.bypass = value === 'yes';
+      if (act === 'extend') draft.extend = !draft.extend;
+      if (act === 'mechanic') { if (draft.mechanics.has(value)) draft.mechanics.delete(value); else draft.mechanics.add(value); }
+      renderPanel();
+      if (ask) askPublic();
+    }
+
+    /** The hour typed, today (an hour later than now was yesterday evening); left alone, it is now */
+    function happenedAt() {
+      const now = new Date(), m = /^(\d{2}):(\d{2})/.exec(draft.time || '');
+      if (!draft.timeTouched || !m) return now;
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +m[1], +m[2]);
+      if (d.getTime() > now.getTime() + 5 * 60000) d.setDate(d.getDate() - 1);
+      return d;
+    }
+
+    async function saveTechnical() {
+      const mine = draft, lift = lifts.find(l => l.id === mine.liftId);
+      if (!lift) return;
+      mine.saving = true; mine.error = ''; renderPanel();
+      try {
+        let sectorName = null;
+        try { const secs = await SectorService.loadAll(); const s = SectorService.find(secs, lift.sector); if (s) sectorName = s.name; } catch (e) { /* the line just has no sector name */ }
+        const pub = mine.publicDetail;
+        const differs = !!pub && (pub.status !== StatusService.statusOf(lift) || (pub.openMode || null) !== TrailService.openModeOf(lift) || pub.note.trim() !== TrailService.noteOf(lift));
+        const result = await LiftService.save(db, firebase, lift, techStates[lift.id] || null,
+          { code: mine.code, motor: mine.motor, bypass: mine.bypass, extend: mine.extend, mechanics: [...mine.mechanics], note: mine.note, happenedAt: happenedAt() },
+          { user: me(), network: Network.current(), sectorName, publicDetail: differs ? pub : null });
+        if (result.error) { mine.error = result.error; return; }
+        if (result.changed) techStates[lift.id] = result.state;
+        if (differs) await saveLift(lift, pub);
+        else if (!result.changed) { mine.error = 'Rien n\'a changé.'; return; }
+        if (draft === mine) closePanel();
+        showMessage('Enregistré.', 'success', 3000);
+      } catch (e) {
+        console.error('Lifts, technical state:', e);
+        mine.error = 'Le changement n\'a pas pu être enregistré : ' + (e.message || e);
+      } finally { mine.saving = false; if (draft === mine) renderPanel(); renderTech(); }
+    }
+
+    function renderMechanics() {
+      el('mech-list').innerHTML = mechanics.filter(m => m.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        .map(m => `<span class="lt-mech">${escapeHtml(m.name)}<button type="button" data-remove="${escapeHtml(m.id)}" title="Retirer de la liste" aria-label="Retirer ${escapeHtml(m.name)} de la liste">×</button></span>`).join('')
+        || '<span class="lf-hint" style="margin:0">Aucun mécanicien dans la liste.</span>';
+    }
+    async function addName(e) {
+      e.preventDefault();
+      try {
+        const result = await LiftService.addMechanic(db, firebase, mechanics, el('mech-name').value, me());
+        if (result.error) showMessage(result.error, 'info', 4000); else el('mech-name').value = '';
+      } catch (err) { console.error('Mechanics:', err); showMessage('Le nom n\'a pas pu être enregistré : ' + (err.message || err), 'error', 6000); }
+    }
+    async function removeName(id) {
+      const m = mechanics.find(x => x.id === id);
+      if (!m || !confirm(`Retirer ${m.name} de la liste des mécaniciens ?\n\nL'historique garde son nom.`)) return;
+      try { await LiftService.removeMechanic(db, firebase, m, me()); }
+      catch (err) { console.error('Mechanics:', err); showMessage('Le nom n\'a pas pu être retiré : ' + (err.message || err), 'error', 6000); }
+    }
+
     onFirebaseReady(initMeteoLifts);
   </script>
 </body>

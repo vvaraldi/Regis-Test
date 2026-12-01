@@ -8,6 +8,8 @@
  *
  *   StatusWindow.attach({ onSave(trail, detail) })   once: builds the window. detail = { status, openMode, note }, as StatusService.update takes it
  *   StatusWindow.open(trail, { openAs })             openAs: the choice preselected for a trail that is not open ('groomed'; default 'open')
+ *   StatusWindow.open(trail, { current: true, question, onSave })   preselects what it is NOW (with its comment), for "what does the public
+ *                                                                    see?" in Remontées; cancelling keeps it; onSave replaces attach's
  *   StatusWindow.close()
  *
  * Preselected: the opposite of what it is now. The comment follows the current state until it is typed: a new status starts empty.
@@ -44,7 +46,7 @@ const StatusWindow = (() => {
       </div>
     </div>`;
 
-  let box = null, trail = null, choice = '', touched = false, save = null;
+  let box = null, trail = null, choice = '', touched = false, save = null, saveThis = null;
   const $ = id => document.getElementById(id);
   const statusFor = key => key === 'closed' ? 'closed' : (key === 'open' || APP_CONFIG.openModes[key]) ? 'open' : null;
 
@@ -58,15 +60,18 @@ const StatusWindow = (() => {
     const t = trail, picked = key || choice, status = statusFor(picked);
     if (!t || !status) return;
     const detail = { status, openMode: APP_CONFIG.openModes[picked] ? picked : null, note: $('state-note').value };
+    const done = saveThis || save;
     close();
-    save(t, detail);
+    done(t, detail);
   }
 
   function open(t, options) {
     if (!box || !t) return;
-    trail = t; touched = false;
+    const o = options || {};
+    trail = t; touched = false; saveThis = o.onSave || null;
+    $('state-cancel').textContent = o.current ? 'Ne rien changer' : 'Annuler';
     $('state-title').textContent = `${TrailService.markerLabel(t)} · ${t.name || t.id}`;
-    $('state-now').textContent = 'Actuellement : ' + TrailService.statusWord(t) + (TrailService.noteOf(t) ? ' · ' + TrailService.noteOf(t) : '');
+    $('state-now').textContent = (o.question ? o.question + ' ' : '') + 'Actuellement : ' + TrailService.statusWord(t) + (TrailService.noteOf(t) ? ' · ' + TrailService.noteOf(t) : '');
     const modes = TrailService.modesOf(t), piste = TrailService.hasOpenModes(t);
     box.querySelectorAll('.rg-state__opt').forEach(b => {
       const key = b.dataset.state;
@@ -74,7 +79,10 @@ const StatusWindow = (() => {
       if (key === 'open') b.textContent = piste ? APP_CONFIG.trailTypes.piste.plainOpenLabel : APP_CONFIG.labels.trailStatus.open.label;
     });
     $('state-note').placeholder = TrailService.kindOf(t) === 'lift' ? 'Ex : ouverture retardée à cause du vent' : 'Ex : surface dure en bas, éviter la gauche';
-    choose(TrailService.statusOf(t) === 'open' ? 'closed' : ((options && options.openAs) || 'open'));
+    const isOpen = TrailService.statusOf(t) === 'open';
+    if (o.current) choose(isOpen ? (TrailService.openModeOf(t) || 'open') : (TrailService.statusOf(t) === 'closed' ? 'closed' : 'open'));
+    else choose(isOpen ? 'closed' : (o.openAs || 'open'));
+    if (o.current) $('state-note').value = TrailService.noteOf(t);
     box.classList.add('show');
     const first = box.querySelector(`[data-state="${choice}"]`);
     if (first) first.focus();
