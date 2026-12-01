@@ -1052,10 +1052,17 @@
             </div>
           </label>
           <label class="export-option">
+            <input type="checkbox" id="export-lift-log" checked>
+            <div class="export-option-label">
+              <span class="export-option-name">🚠 Historique technique des remontées</span>
+              <span class="export-option-desc">lift_log (interne) : codes, mécaniciens, notes et incidents, depuis la date de début</span>
+            </div>
+          </label>
+          <label class="export-option">
             <input type="checkbox" id="export-status-log" checked>
             <div class="export-option-label">
               <span class="export-option-name">📋 Journal des statuts</span>
-              <span class="export-option-desc">status_log : qui a ouvert ou fermé quoi, quand et comment, depuis la date de début (permission Régis gère nécessaire)</span>
+              <span class="export-option-desc">status_log : qui a ouvert ou fermé quoi, quand et comment, depuis la date de début</span>
             </div>
           </label>
         </div>
@@ -1389,6 +1396,7 @@
   <script src="../js/services/map-service.js"></script>
   <script src="../js/admin/map-calibration.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/services/lift-service.js"></script>
   <script src="../js/admin/trail-admin.js"></script>
   <script src="../js/services/jobs.js"></script>
   <script src="../js/services/season-summary.js"></script>
@@ -2306,6 +2314,16 @@
       }));
     }
 
+    // CSV of the technical history of the lifts: one row per save, in words (the incident id groups the rows of one incident)
+    function liftLogCsvRows(lines) {
+      return lines.map(l => ({
+        id: l.id, network: l.network || '', date: l.happenedAt || '', typedAt: l.at || '', number: l.liftNumber != null ? l.liftNumber : '', lift: l.liftName || l.liftId || '',
+        sector: l.sectorName || '', incident: l.incidentId || '', before: LiftService.codeOf(l.fromCode).label, code: LiftService.codeOf(l.code).label,
+        detail: LiftService.describe(l), mechanics: (l.mechanics || []).join(', '), note: l.note || '',
+        publicState: l.publicStatus ? TrailService.statusWord({ kind: 'lift', status: l.publicStatus, openMode: l.publicOpenMode }) : '', by: l.byName || ''
+      }));
+    }
+
     // CSV of the weather readings: one row per reading; for each measure the typed value (<mesure>) and the one read
     // from Environment Canada (<mesure>_web); who entered it and when. JSON keeps the readings as stored.
     function weatherCsvRows(readings) {
@@ -2337,7 +2355,8 @@
         meteo: document.getElementById('export-meteo').checked,
         jobs: document.getElementById('export-jobs').checked,
         trails: document.getElementById('export-trails').checked,
-        statusLog: document.getElementById('export-status-log').checked
+        statusLog: document.getElementById('export-status-log').checked,
+        liftLog: document.getElementById('export-lift-log').checked
       };
 
       if (!Object.values(opts).some(Boolean)) {
@@ -2499,7 +2518,21 @@
           } catch(e) {
             console.error('Export du journal des statuts:', e);
             exportResult.statusLog = []; exportResult.summary.statusLogCount = 0;
-            notExported.push(e && e.code === 'permission-denied' ? 'journal des statuts (il faut la permission « Régis gère »)' : 'journal des statuts (' + (e.message || e) + ')');
+            notExported.push(e && e.code === 'permission-denied' ? 'journal des statuts (accès refusé : les règles Firebase à jour sont-elles publiées ?)' : 'journal des statuts (' + (e.message || e) + ')');
+          }
+        }
+
+        if (opts.liftLog) {
+          showExportStatus('Chargement historique des remontées...', 'info');
+          try {
+            const snap = await db.collection('lift_log').where('happenedAt', '>=', startTimestamp).orderBy('happenedAt', 'desc').get();
+            const data = snap.docs.map(doc => { const d = doc.data(); return Object.assign({ id: doc.id }, d, { happenedAt: formatExportDate(d.happenedAt), at: formatExportDate(d.at) }); }).filter(inNetwork);
+            exportResult.liftLog = data;
+            exportResult.summary.liftLogCount = data.length;
+          } catch(e) {
+            console.error('Export de l\'historique des remontées:', e);
+            exportResult.liftLog = []; exportResult.summary.liftLogCount = 0;
+            notExported.push('historique technique des remontées (' + (e.message || e) + ')');
           }
         }
 
@@ -2523,7 +2556,8 @@
             { key: 'jobs', label: 'Jobs', rows: jobsCsvRows },
             { key: 'weatherRecords', label: 'Meteo', rows: weatherCsvRows },
             { key: 'trails', label: 'Sentiers', rows: trailsCsvRows },
-            { key: 'statusLog', label: 'Journal-Statuts', rows: statusLogCsvRows }
+            { key: 'statusLog', label: 'Journal-Statuts', rows: statusLogCsvRows },
+            { key: 'liftLog', label: 'Remontees-Technique', rows: liftLogCsvRows }
           ];
           let sent = 0;   // the downloads are spaced half a second apart (browsers refuse a burst); only the files really written count
           types.forEach(t => {
@@ -2540,7 +2574,7 @@
         const total = (exportResult.summary.trailInspectionsCount || 0) + (exportResult.summary.shelterInspectionsCount || 0) + 
                       (exportResult.summary.infractionsCount || 0) + (exportResult.summary.signalisationsCount || 0) +
                       (exportResult.summary.maintenanceLogsCount || 0) + (exportResult.summary.weatherRecordsCount || 0) + (exportResult.summary.jobsCount || 0) +
-                      (exportResult.summary.trailsCount || 0) + (exportResult.summary.statusLogCount || 0);
+                      (exportResult.summary.trailsCount || 0) + (exportResult.summary.statusLogCount || 0) + (exportResult.summary.liftLogCount || 0);
         if (notExported.length) showExportStatus(`Export fait avec ${total} enregistrements, mais NON exporté : ${notExported.join(', ')}.`, 'error');
         else showExportStatus(`✓ Export réussi! ${total} enregistrements.`, 'success');
 

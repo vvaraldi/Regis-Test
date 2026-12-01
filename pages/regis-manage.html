@@ -101,6 +101,7 @@
     .rg-mode--progressive { background: rgba(245,158,11,0.2); color: #92400e; font-weight: 600; }
     .rg-comment { flex-basis: 100%; font-size: 0.75rem; line-height: 1.15; color: var(--theme-text-secondary); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rg-count--prog strong { color: #b45309; }
+    .rg-code { font-size: 0.72rem; line-height: 1.2; border-radius: 4px; padding: 0.05rem 0.45rem; font-weight: 700; white-space: nowrap; }   /* the internal technical code of a lift */
 
     /* the arrow beside the status: a recommendation to change it (green = open, red = close); clicking it ignores the recommendation */
     .rg-arrow { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid; background: #fff; font-size: 0.75rem; line-height: 1; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
@@ -181,6 +182,7 @@
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/status-service.js"></script>
   <script src="../js/services/status-window.js"></script>
+  <script src="../js/services/lift-service.js"></script>
   <script src="../js/core/live-listener.js"></script>
   <script>
     // Régis gère - the dashboard of the mountain manager.
@@ -330,6 +332,22 @@
         error => console.error('Régis gère: the live update stopped.', error), { onState: setLiveState });
     }
 
+    // ---- the technical code of each lift (Remontées & Météo > Remontées): shown here, never changed here ----
+    let liftStates = null;   // lift id -> its state; null: not read (or not allowed yet): no code is shown
+    function startLiftCodes() {
+      if (!((APP_CONFIG.networks[Network.current()] || {}).trailKinds || []).includes('lift')) return;
+      LiveListener.watch(() => db.collection(LiftService.STATE).where('network', '==', Network.current()), snap => {
+        liftStates = {};
+        snap.forEach(doc => { liftStates[doc.id] = doc.data(); });
+        if (extrasLoaded) render();
+      }, error => { console.warn('Régis gère: the lift codes cannot be read.', error); liftStates = null; if (extrasLoaded) render(); });
+    }
+    function codeHtml(t) {
+      if (!liftStates || !LiftService.hasCodes(t)) return '';
+      const code = LiftService.codeOf(liftStates[t.id] && liftStates[t.id].code);
+      return `<span class="rg-code" style="background:${code.color};color:${code.ink}" title="Code technique (interne)">${esc(code.label)}</span>`;
+    }
+
     // ---- drawing ----
     const countOf = list => ({
       open: list.filter(t => statusOf(t) === 'open').length,
@@ -392,7 +410,7 @@
       const dotTitle = hasWindow ? `${word} - cliquer pour changer l'état` : `${STATUS_WORD[status]} - cliquer pour ${status === 'open' ? 'fermer' : 'ouvrir'}`;
       return `<div class="rg-row${rec ? ' rg-row--reco' : ''}" data-id="${esc(t.id)}">
         <span class="rg-num">${esc(TrailService.markerLabel(t))}</span>
-        <span class="rg-main"><span class="rg-name">${esc(t.name || t.id)}</span>${modeTag}${note}${commentHtml}</span>
+        <span class="rg-main"><span class="rg-name">${esc(t.name || t.id)}</span>${codeHtml(t)}${modeTag}${note}${commentHtml}</span>
         ${arrow}
         <button type="button" class="rg-status rg-status--${dotClass}" data-act="${hasWindow ? 'state' : 'toggle'}" data-id="${esc(t.id)}" title="${esc(dotTitle)}" aria-label="${esc(dotTitle)}"${hasWindow ? ' aria-haspopup="dialog"' : ''}></button>
       </div>`;
@@ -602,6 +620,7 @@
         onAuthenticated: () => {
           // other people change statuses and inspect meanwhile: a live listener (no polling), paused when the tab stays hidden for 5 minutes
           startLive();
+          startLiftCodes();
         }
       });
     }
