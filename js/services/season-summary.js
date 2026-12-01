@@ -134,17 +134,14 @@ const SeasonSummary = (function () {
     if (!input.weather) return null;
     const rows = input.weather.map(w => ({ at: toDate(w.recordedAt), m: w.manual || {} })).filter(w => inRange(w.at, range));
     const temps = rows.map(w => w.m.tempC).filter(v => typeof v === 'number');
-    const depths = rows.map(w => w.m.snowDepthCm).filter(v => typeof v === 'number');
-    // the snow that fell over the season is NOT calculated: it is the value typed in the latest reading of the period that has one (the
-    // Météo form asks for it); a way to calculate it will come later
-    const seasonRow = rows.filter(w => typeof w.m.newSnowSeasonCm === 'number').sort((a, b) => b.at - a.at)[0];
+    // the snow that fell over the period: the "snow added" of its readings, added up (null when no reading says anything about snow)
+    const snow = rows.map(w => w.m.newSnowCm).filter(v => typeof v === 'number');
     return {
       readings: rows.length,
       days: new Set(rows.map(w => w.at.toDateString())).size,
       minTemp: temps.length ? Math.min(...temps) : null,
       maxTemp: temps.length ? Math.max(...temps) : null,
-      seasonSnowCm: seasonRow ? seasonRow.m.newSnowSeasonCm : null,
-      maxDepthCm: depths.length ? Math.max(...depths) : null
+      seasonSnowCm: snow.length ? round1(snow.reduce((a, b) => a + b, 0)) : null
     };
   }
 

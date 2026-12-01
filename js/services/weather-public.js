@@ -22,6 +22,40 @@ const WeatherPublic = (() => {
   const num = v => String(Math.round(Number(v) * 10) / 10).replace('.', ',');
   const has = (m, k) => m[k] !== undefined && m[k] !== null;
   
+  // ---- the snow that fell ----
+  // The Météo app types ONE thing, the snow added since the previous reading; the totals are worked out here, at the moment they are
+  // shown (so they move on by themselves on a day without a reading). `snow` (in the public document):
+  //   { seasonStart: '2026-11-01', season: cm since then, days: { '2026-12-01': cm, ... the last days that had snow },
+  //     lastAt: ISO text or null, lastCm }
+  // A day counts the readings of its date. The CURRENT day starts with its first reading, and at SNOW_DAY_HOUR at the latest: before
+  // that hour, without a reading yet, the day before is still the current one. The season starts on the 1st of SNOW_SEASON_MONTH, at 0.
+  const SNOW_DAY_HOUR = 8;
+  const SNOW_SEASON_MONTH = 11;
+  const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const daysBefore = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - n);
+  /** The 1st of November that starts the season of a date */
+  const seasonStartOf = d => new Date(d.getMonth() + 1 >= SNOW_SEASON_MONTH ? d.getFullYear() : d.getFullYear() - 1, SNOW_SEASON_MONTH - 1, 1);
+
+  /** The current snow day at `now` (a Date), knowing the time of the latest reading */
+  function snowDay(latestReadingAt, now) {
+    const read = latestReadingAt ? new Date(latestReadingAt) : null;
+    const readToday = !!read && dayKey(read) >= dayKey(now);
+    return daysBefore(now, !readToday && now.getHours() < SNOW_DAY_HOUR ? 1 : 0);
+  }
+
+  /** { h24, h48, d7, season, lastAt, lastCm } in cm. latestReadingAt: the time of the latest reading; now: ms (default: now) */
+  function snowTotals(snow, latestReadingAt, now) {
+    const at = new Date(now || Date.now()), s = snow || {};
+    const none = { h24: 0, h48: 0, d7: 0, season: 0, lastAt: null, lastCm: null };
+    if (!s.seasonStart || s.seasonStart < dayKey(seasonStartOf(at))) return none;   // a new season, nothing entered yet
+    const ref = snowDay(latestReadingAt, at);
+    const sum = n => { let t = 0; for (let i = 0; i < n; i++) t += Number((s.days || {})[dayKey(daysBefore(ref, i))]) || 0; return Math.round(t * 10) / 10; };
+    return { h24: sum(1), h48: sum(2), d7: sum(7), season: Number(s.season) || 0, lastAt: s.lastAt || null, lastCm: s.lastCm === undefined ? null : s.lastCm };
+  }
+
+  /** "15 janvier, 7 h 00" */
+  const snowWhen = iso => { const d = new Date(iso); return `${d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' })}`; };
+
   // ---- reading the document ----
 
   /** The web address of the latest reading in Firestore's REST API (no key needed: the rules make it public). */
@@ -55,7 +89,8 @@ const WeatherPublic = (() => {
       recordedAt: raw.recordedAt,
       measures: raw.measures || {},
       webFields: Array.isArray(raw.webFields) ? raw.webFields : [],
-      attribution: raw.attribution || null
+      attribution: raw.attribution || null,
+      snow: raw.snow || null
     };
   }
 
@@ -94,7 +129,7 @@ const WeatherPublic = (() => {
   /**
    * The weather panel as HTML. options: { icon (the season's symbol), now (ms, tests) }.
    * The 11 measures of the Météo app, in ONE row on a wide screen (it wraps on a phone): the temperature (and the feels-like), the wind
-   * (km/h and force), every snow condition (fresh snow, depth on the ground, conditions, fond, couverture), the clouds and the general
+   * (km/h and force), every snow condition (fresh snow, conditions, fond, couverture), the clouds and the general
    * conditions. Only what exists is shown, always with the day and time of the reading. No source line.
    */
   function panelHtml(plain, options) {
@@ -117,11 +152,19 @@ const WeatherPublic = (() => {
     }
     // every snow condition is a tile of its own: the snow that fell (24 h, 48 h, 7 days, the season), the depth on the ground, then the
     // three words of the snow: base, surface, couverture (free text typed by the Météo person)
-    if (has(m, 'newSnowCm')) tile('Neige fraîche (24 h)', `${esc(num(m.newSnowCm))} cm`, '');
-    if (has(m, 'newSnow48Cm')) tile('Neige fraîche (48 h)', `${esc(num(m.newSnow48Cm))} cm`, '');
-    if (has(m, 'newSnow7dCm')) tile('Neige fraîche (7 jours)', `${esc(num(m.newSnow7dCm))} cm`, '');
-    if (has(m, 'newSnowSeasonCm')) tile('Neige tombée (saison)', `${esc(num(m.newSnowSeasonCm))} cm`, '');
-    if (has(m, 'snowDepthCm')) tile('Neige au sol', `${esc(num(m.snowDepthCm))} cm`, '');
+    if (plain.snow) {   // the totals as they are NOW, zero included, and when snow last fell
+      const s = snowTotals(plain.snow, plain.recordedAt, o.now);
+      tile('Neige fraîche (24 h)', `${esc(num(s.h24))} cm`, '');
+      tile('Neige fraîche (48 h)', `${esc(num(s.h48))} cm`, '');
+      tile('Neige fraîche (7 jours)', `${esc(num(s.d7))} cm`, '');
+      tile('Neige tombée (saison)', `${esc(num(s.season))} cm`, '');
+      tile('Dernière neige', s.lastAt ? `${esc(num(s.lastCm))} cm` : '—', s.lastAt ? esc(snowWhen(s.lastAt)) : 'Aucune cette saison');
+    } else {   // one reading as it is (a day of the past, or a document written before the totals): its own values
+      if (has(m, 'newSnowCm')) tile(has(m, 'newSnow48Cm') ? 'Neige fraîche (24 h)' : 'Neige ajoutée', `${esc(num(m.newSnowCm))} cm`, '');
+      if (has(m, 'newSnow48Cm')) tile('Neige fraîche (48 h)', `${esc(num(m.newSnow48Cm))} cm`, '');
+      if (has(m, 'newSnow7dCm')) tile('Neige fraîche (7 jours)', `${esc(num(m.newSnow7dCm))} cm`, '');
+      if (has(m, 'newSnowSeasonCm')) tile('Neige tombée (saison)', `${esc(num(m.newSnowSeasonCm))} cm`, '');
+    }
     if (has(m, 'snowBase')) tile('Base', esc(m.snowBase), '', true);
     if (has(m, 'snowType')) tile('Surface', esc(m.snowType), '', true);
     if (has(m, 'snowCover')) tile('Couverture', esc(m.snowCover), '', true);
@@ -159,6 +202,6 @@ const WeatherPublic = (() => {
     document.head.appendChild(style);
   }
 
-  return { restUrl, fromRestValue, fromRest, fromSdk, fetchLatest, isOld, whenText, panelHtml, injectStyles, CSS, OLD_AFTER_MS };
+  return { SNOW_DAY_HOUR, dayKey, seasonStartOf, snowDay, snowTotals, snowWhen, restUrl, fromRestValue, fromRest, fromSdk, fetchLatest, isOld, whenText, panelHtml, injectStyles, CSS, OLD_AFTER_MS };
 })();
 if (typeof window !== 'undefined') window.WeatherPublic = WeatherPublic;

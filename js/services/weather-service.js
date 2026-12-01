@@ -18,7 +18,7 @@
 const WeatherService = (() => {
   const COLLECTION = 'weather_records';
 
-  // ---- The 11 fields (units: °C, km/h, cm) - all of them are on the public page ----
+  // ---- The fields typed (units: °C, km/h, cm) - all of them are on the public page, with the snow totals calculated from newSnowCm ----
   const CLOUD_COVER = { clear: 'Dégagé', partly: 'Partiellement nuageux', overcast: 'Couvert' };
   const SKY = { sun: 'Soleil', snow: 'Neige', rain: 'Pluie', fog: 'Brouillard' };
   const LISTS = (APP_CONFIG.weather && APP_CONFIG.weather.lists) || {};   // the typed-only choices (config.js)
@@ -34,17 +34,16 @@ const WeatherService = (() => {
     { key: 'feelsLikeC', label: 'Température ressentie', unit: '°C', type: 'number', min: -90, max: 60, step: 1 },
     { key: 'windForce', label: 'Force du vent', type: 'choice', choices: LISTS.windForce || {}, listed: true },
     { key: 'windKmh', label: 'Vent', unit: 'km/h', type: 'number', min: 0, max: 300, step: 1 },
-    { key: 'newSnowCm', label: 'Neige fraîche (24 h)', unit: 'cm', type: 'number', min: 0, max: 300, step: 1 },
-    { key: 'newSnow48Cm', label: 'Neige fraîche (48 h)', unit: 'cm', type: 'number', min: 0, max: 500, step: 1 },
-    { key: 'newSnow7dCm', label: 'Neige fraîche (7 jours)', unit: 'cm', type: 'number', min: 0, max: 1000, step: 1 },
-    { key: 'newSnowSeasonCm', label: 'Neige tombée (saison)', unit: 'cm', type: 'number', min: 0, max: 2000, step: 1 },
-    { key: 'snowDepthCm', label: 'Neige au sol (base)', unit: 'cm', type: 'number', min: 0, max: 1000, step: 1 },
+    { key: 'newSnowCm', label: 'Neige ajoutée depuis le dernier relevé', unit: 'cm', type: 'number', min: 0, max: 300, step: 1 },   // the ONLY snowfall typed: the 24 h, 48 h, 7 days and season totals are calculated
     { key: 'snowBase', label: 'Base', type: 'text', suggestions: LISTS.snowBase || {} },
     { key: 'snowType', label: 'Surface', type: 'text', suggestions: LISTS.snowType || {} },
     { key: 'snowCover', label: 'Couverture', type: 'text', suggestions: LISTS.snowCover || {} },
     { key: 'cloudCover', label: 'Nuages', type: 'choice', choices: CLOUD_COVER },
     { key: 'sky', label: 'Conditions générales', type: 'choice', choices: SKY }
-  ];  const KEYS = FIELDS.map(f => f.key);
+  ];
+  const KEYS = FIELDS.map(f => f.key);
+  /** What the public document may hold in `measures`: the fields, and the snow totals worked out from newSnowCm */
+  const PUBLIC_KEYS = KEYS.concat(['newSnow48Cm', 'newSnow7dCm', 'newSnowSeasonCm']);
   /** The words of a typed-words value: the suggestion when it is an id (older readings), else the text itself */
   const wordsOf = (f, value) => (f.suggestions && Object.prototype.hasOwnProperty.call(f.suggestions, value)) ? f.suggestions[value] : String(value);
   const fieldOf = key => FIELDS.find(f => f.key === key);
@@ -370,11 +369,50 @@ const WeatherService = (() => {
   const PUBLIC_COLLECTION = 'weather_public';
 
   /**
+   * The snow of the season of `now` (a Date), worked out from the readings' newSnowCm (nothing typed = no snow), in the shape
+   * WeatherPublic.snowTotals() reads. Only the days of the last 8 that had snow are listed (enough for the 7 days, whatever the current day).
+   */
+  function snowData(records, now, locationId) {
+    const start = WeatherPublic.seasonStartOf(now), place = locationId || config().defaultLocation;
+    const from = WeatherPublic.dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 8));
+    const days = {};
+    let season = 0, last = null;
+    (records || []).forEach(r => {
+      const t = ms(r.recordedAt), cm = num(r.manual && r.manual.newSnowCm);
+      if (t === null || cm === null || cm <= 0 || t < start.getTime() || t > now.getTime() + 24 * 3600 * 1000 || (r.locationId || config().defaultLocation) !== place) return;
+      const key = WeatherPublic.dayKey(new Date(t));
+      season += cm;
+      if (key >= from) days[key] = Math.round(((days[key] || 0) + cm) * 10) / 10;
+      if (!last || t > last.t) last = { t, cm };
+    });
+    return { seasonStart: WeatherPublic.dayKey(start), season: Math.round(season * 10) / 10, days, lastAt: last ? new Date(last.t).toISOString() : null, lastCm: last ? last.cm : null };
+  }
+
+  /** The readings of the current season read from the database, as snowData() */
+  async function seasonSnow(db, fb, now) {
+    const at = now || new Date();
+    const snap = await db.collection(COLLECTION).where('recordedAt', '>=', fb.firestore.Timestamp.fromDate(WeatherPublic.seasonStartOf(at))).orderBy('recordedAt', 'asc').get();
+    return snowData(snap.docs.map(d => d.data()), at);
+  }
+
+  /** One value per day of the snow added: the day's readings added up. [{ day, value }] oldest first, days with a value only */
+  function snowByDay(records) {
+    const days = new Map();
+    (records || []).forEach(r => {
+      const t = ms(r.recordedAt), cm = num(r.manual && r.manual.newSnowCm);
+      if (t === null || cm === null) return;
+      const key = dayKey(new Date(t));
+      days.set(key, Math.round(((days.get(key) || 0) + cm) * 10) / 10);
+    });
+    return [...days].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([day, value]) => ({ day, value }));
+  }
+
+  /**
    * The public document of a reading: no names, only the values that may be published (typed values and those of the
    * publishable station - never the airport's). measures = { key: value }; webFields = the keys that came from
    * Environment Canada (so the page can credit it). Returns null when the reading has nothing publishable.
    */
-  function publicDocument(record, fb) {
+  function publicDocument(record, fb, snow) {
     const eff = effectiveValues(record, { publicOnly: true });
     const keys = Object.keys(eff);
     if (!keys.length) return null;
@@ -391,7 +429,11 @@ const WeatherService = (() => {
         if (st) stations.add(st.name);
       }
     });
-    return {
+    if (snow) {   // the totals as of now; `snow` lets the public pages work them out again later (the day changes without a reading)
+      const s = WeatherPublic.snowTotals(snow, ms(record.recordedAt));
+      Object.assign(measures, { newSnowCm: s.h24, newSnow48Cm: s.h48, newSnow7dCm: s.d7, newSnowSeasonCm: s.season });
+    }
+    return Object.assign(snow ? { snow } : {}, {
       locationId: record.locationId || config().defaultLocation,
       locationName: loc.name,
       recordedAt: record.recordedAt,
@@ -399,7 +441,7 @@ const WeatherService = (() => {
       webFields,
       attribution: webFields.length ? `Données : Environnement et Changement climatique Canada${stations.size ? ' (' + [...stations].join(', ') + ')' : ''}` : null,
       updatedAt: fb.firestore.FieldValue.serverTimestamp()
-    };
+    });
   }
 
   /**
@@ -429,8 +471,9 @@ const WeatherService = (() => {
     const snap = await db.collection(COLLECTION).orderBy('recordedAt', 'desc').limit(20).get();
     const recent = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.recordedAt) - ms(a.recordedAt));
     const ref = db.collection(PUBLIC_COLLECTION).doc('latest');
+    const snow = recent.length ? await seasonSnow(db, fb) : null;   // from every reading of the season: a past one added or corrected counts
     for (const record of recent) {
-      const doc = publicDocument(record, fb);
+      const doc = publicDocument(record, fb, snow);
       if (doc) { await ref.set(doc); return doc; }
     }
     await ref.delete();
@@ -480,7 +523,7 @@ const WeatherService = (() => {
     COLLECTION, FIELDS, KEYS, TEXT_MAX, CLOUD_COVER, SKY, fieldOf, wordsOf, location,
     format, feelsLike, mapObservation, observationUrl, fetchWebValues, fetchStationValues,
     validateManual, buildRecord, effectiveValues, save, update, remove, list, listDay,
-    publicDocument, plainReading, publishLatest, dayKey, dailyValues, missingDays
+    publicDocument, plainReading, publishLatest, dayKey, dailyValues, missingDays, PUBLIC_KEYS, snowData, seasonSnow, snowByDay
   };
 })();
 window.WeatherService = WeatherService;

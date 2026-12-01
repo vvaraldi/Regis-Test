@@ -35,6 +35,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/weather-public.js"></script>
   <script src="../js/services/weather-service.js"></script>
   <script src="../js/services/weather-context.js"></script>
   <script src="../js/admin/data-admin.js"></script>
@@ -137,9 +138,8 @@
             sub: r => { const v = daily(r, 'tempC'); if (!v.length) return ''; const m = Math.min(...v.map(d => d.value)); return dayLabel(v.find(d => d.value === m).day); } },
           { label: 'Jour le plus chaud', value: r => { const v = daily(r, 'tempC'); return v.length ? num(Math.max(...v.map(d => d.value))) + ' °C' : none; },
             sub: r => { const v = daily(r, 'tempC'); if (!v.length) return ''; const m = Math.max(...v.map(d => d.value)); return dayLabel(v.find(d => d.value === m).day); } },
-          { label: 'Neige fraîche cumulée', value: r => { const v = values(r, 'newSnowCm'); return v.length ? num(v.reduce((a, b) => a + b, 0)) + ' cm' : none; },
-            sub: r => { const v = values(r, 'newSnowCm'); return v.length ? `${v.filter(x => x > 0).length} jour(s) de neige` : ''; } },
-          { label: 'Neige au sol maximale', value: r => { const v = values(r, 'snowDepthCm'); return v.length ? num(Math.max(...v)) + ' cm' : none; }, sub: () => 'à la base' },
+          { label: 'Neige fraîche cumulée', value: r => { const v = WS.snowByDay(r).map(d => d.value); return v.length ? num(v.reduce((a, b) => a + b, 0)) + ' cm' : none; },
+            sub: r => { const v = WS.snowByDay(r).map(d => d.value); return v.length ? `${v.filter(x => x > 0).length} jour(s) de neige` : ''; } },
           { label: `Jours sans relevé (${MISSING_WINDOW} derniers jours)`, value: () => missingDays().length,
             sub: () => { const m = missingDays(); return m.length ? `${m.length <= 6 ? m.map(dayLabel).join(', ') : 'à compléter'} · hier compris, sans aujourd'hui` : 'hier compris, sans aujourd\'hui'; } }
         ],
@@ -147,10 +147,8 @@
         charts: [
           { id: 'temp', kind: 'series', type: 'line', title: `🌡️ Température par jour (${MIDDAY_NOTE})`, label: 'Température', unit: '°C', color: '#ca8a04', tall: true,
             data: r => daily(r, 'tempC').map(d => [dayLabel(d.day), d.value]) },
-          { id: 'snowfall', kind: 'series', type: 'bar', title: '❄️ Neige fraîche (24 h) par jour', label: 'Neige fraîche', unit: 'cm', color: '#60a5fa', half: true,
-            data: r => daily(r, 'newSnowCm').map(d => [dayLabel(d.day), d.value]) },
-          { id: 'snowdepth', kind: 'series', type: 'line', title: '⛷️ Neige au sol à la base', label: 'Neige au sol', unit: 'cm', color: '#0ea5e9', half: true, beginAtZero: true,
-            data: r => daily(r, 'snowDepthCm').map(d => [dayLabel(d.day), d.value]) }
+          { id: 'snowfall', kind: 'series', type: 'bar', title: '❄️ Neige ajoutée par jour', label: 'Neige ajoutée', unit: 'cm', color: '#60a5fa',
+            data: r => WS.snowByDay(r).map(d => [dayLabel(d.day), d.value]) }
         ],
 
         rankings: [

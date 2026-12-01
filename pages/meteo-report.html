@@ -59,6 +59,11 @@
       .wx-restore { position: static; }
     }
 
+    /* the snow totals, calculated */
+    .wx-snow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; padding: 0.4rem 0.75rem; margin-bottom: 0.5rem; border-radius: 8px; background: var(--theme-bg, #f3f4f6); font-size: 0.9rem; }
+    .wx-snow[hidden] { display: none; }
+    .wx-snow strong { font-size: 1.05rem; }
+
     /* one page: tighter spacing */
     main.main .content-section { margin-bottom: 0.6rem; }
     #weather-form .section-card__body { padding-top: 0.5rem; padding-bottom: 0.5rem; }
@@ -96,6 +101,9 @@
             <span class="wx-web-status" id="web-status"></span>
           </div>
           <ul class="wx-web-notes" id="web-notes" hidden></ul>
+
+          <!-- Calculated from the "snow added" of the readings of the season: nothing to type or correct here -->
+          <div class="wx-snow" id="snow-totals" aria-live="polite" hidden></div>
 
           <div class="wx-heads" aria-hidden="true"><div class="wx-head"><div>Mesure</div><div>Env. Canada</div><div>Station</div><div>Votre valeur</div></div><div class="wx-head wx-head--second"><div>Mesure</div><div>Env. Canada</div><div>Station</div><div>Votre valeur</div></div></div>
           <div id="fields-grid"></div>
@@ -162,6 +170,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/weather-public.js"></script>
   <script src="../js/services/weather-service.js"></script>
 
   <script>
@@ -211,7 +220,7 @@
             ? `<input type="text" class="form-input wx-text" id="in-${f.key}" list="dl-${f.key}" maxlength="${WS.TEXT_MAX}" autocomplete="off" placeholder="Écrire ou choisir"><datalist id="dl-${f.key}">${Object.values(f.suggestions).map(label => `<option value="${escapeHtml(label)}"></option>`).join('')}</datalist>`
             : `<input type="number" class="form-input" id="in-${f.key}" step="${f.step}" min="${f.min}" max="${f.max}" inputmode="decimal" autocomplete="off">`;
         // what no source gives (wind force, the snow depths and words) has no source at all: the box takes the room of the two source columns
-        const typedOnly = ['windForce', 'newSnow48Cm', 'newSnow7dCm', 'newSnowSeasonCm', 'snowType', 'snowBase', 'snowCover'].includes(f.key);
+        const typedOnly = ['windForce', 'newSnowCm', 'snowType', 'snowBase', 'snowCover'].includes(f.key);
         return `<div class="wx-row${typedOnly ? ' wx-row--typed' : ''}" data-key="${f.key}">
           <label class="wx-label" for="in-${f.key}">${f.label}${unit}</label>
           <div class="wx-web wx-web--none" id="web-${f.key}">—</div>
@@ -481,6 +490,23 @@
       }
     }
 
+    // ---- the snow totals (calculated from the whole season, whatever period the list shows) ----
+    async function showSnow() {
+      const box = el('snow-totals');
+      try {
+        const now = new Date();
+        const season = await WS.list(db, firebase, WeatherPublic.seasonStartOf(now), new Date(now.getTime() + 86400000));
+        const latest = season.length ? toDate(season[season.length - 1].recordedAt) : null;
+        const t = WeatherPublic.snowTotals(WS.snowData(season, now), latest, now.getTime());
+        box.innerHTML = `<span>❄️ Neige 24 h <strong>${num(t.h24)} cm</strong></span><span>48 h <strong>${num(t.h48)} cm</strong></span><span>7 jours <strong>${num(t.d7)} cm</strong></span><span>Saison <strong>${num(t.season)} cm</strong></span>`
+          + `<span>${t.lastAt ? `Dernière neige : <strong>${num(t.lastCm)} cm</strong>, le ${escapeHtml(WeatherPublic.snowWhen(t.lastAt))}` : 'Aucune neige ajoutée cette saison'}</span>`;
+        box.hidden = false;
+      } catch (err) {
+        console.error('Snow totals:', err);
+        box.hidden = true;
+      }
+    }
+
     // ---- the day's list ----
     function cellText(parts) { return parts.filter(Boolean).join(' · ') || '—'; }
 
@@ -494,8 +520,8 @@
         const show = k => v[k] ? escapeHtml(display(k, v[k].value)) + mark(k) : '';
         const temp = v.tempC ? show('tempC') + (v.feelsLikeC && v.feelsLikeC.value !== v.tempC.value ? ` (ressenti ${show('feelsLikeC')})` : '') : '';
         const wind = (v.windForce && !v.windKmh) ? show('windForce') : v.windKmh ? (v.windForce ? show('windForce') + ', ' : '') + show('windKmh') : '';
-        const snow = cellText([v.newSnowCm ? 'frais 24 h ' + show('newSnowCm') : '', v.newSnow48Cm ? '48 h ' + show('newSnow48Cm') : '', v.newSnow7dCm ? '7 j ' + show('newSnow7dCm') : '', v.newSnowSeasonCm ? 'saison ' + show('newSnowSeasonCm') : '',
-          v.snowDepthCm ? 'au sol ' + show('snowDepthCm') : '', v.snowBase ? 'base ' + show('snowBase') : '', v.snowType ? 'surface ' + show('snowType') : '', v.snowCover ? 'couv. ' + show('snowCover') : '']);
+        const snow = cellText([v.newSnowCm ? 'ajoutée ' + show('newSnowCm') : '',
+          v.snowBase ? 'base ' + show('snowBase') : '', v.snowType ? 'surface ' + show('snowType') : '', v.snowCover ? 'couv. ' + show('snowCover') : '']);
         const sky = cellText([v.cloudCover ? show('cloudCover') : '', v.sky ? show('sky') : '']);
         const comment = r.comment ? `<div class="wx-comment" title="${escapeHtml(r.comment)}">${escapeHtml(r.comment)}</div>` : '—';
         return `<tr data-id="${r.id}">
@@ -549,6 +575,7 @@
         records = [];
       }
       renderRecords();
+      await showSnow();
     }
 
     // ---- start ----
