@@ -126,6 +126,11 @@
 .app-card__badge--old { background: #c2410c; }   /* Jobs: the number of old open jobs (orange; white text 5:1) */
 .app-card__badge--health-bad { background: #b91c1c; }   /* Administration: something to fix (Santé tab) */
 .app-card__badge--health-warn { background: #b45309; }   /* ... or to watch */
+@media (max-width: 768px) {
+  /* phone: the header is stacked, so the badge floats in the top-right corner like the medal (it must not make the tile taller) */
+  .app-card__header { position: relative; }
+  .app-card__header .app-card__badge { position: absolute; top: 0.35rem; right: 0.35rem; margin: 0; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem; font-size: 0.8rem; }
+}
 
 /* The medal of the season on the Inspections tile (js/services/badges.js): the level reached, or the progress before the first one */
 .app-card--inspection .app-card__header { position: relative; }
