@@ -345,7 +345,8 @@
     function codeHtml(t) {
       if (!liftStates || !LiftService.hasCodes(t)) return '';
       const code = LiftService.codeOf(liftStates[t.id] && liftStates[t.id].code);
-      return `<span class="rg-code" style="background:${code.color};color:${code.ink}" title="Code technique (interne)">${esc(code.label)}</span>`;
+      if (code === APP_CONFIG.liftCodes[0]) return '';   // Vert, the normal state: nothing to show
+      return `<span class="rg-code" style="background:${code.color};color:${code.ink}" title="Code technique (interne)">Code ${esc(code.label.toLowerCase())}</span>`;
     }
 
     // ---- drawing ----
