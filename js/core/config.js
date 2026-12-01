@@ -366,7 +366,8 @@ const APP_CONFIG = {
       items: [
         { id: 'meteo-report', label: 'Météo', icon: '🌡️', href: 'pages/meteo-report.html' },
         { id: 'meteo-lifts', label: 'Remontées', icon: '🚠', href: 'pages/meteo-lifts.html' },
-        { id: 'meteo-stats', label: 'Admin', icon: '⚙️', href: 'pages/meteo-stats.html', admin: true }
+        { id: 'meteo-stats', label: 'Admin Météo', icon: '⚙️', href: 'pages/meteo-stats.html', admin: true },
+        { id: 'meteo-lift-log', label: 'Admin remontées', icon: '📋', href: 'pages/meteo-lift-log.html', admin: true }   // incidents and journal of the lifts, read only
         // no separate "Gestion": readings are listed, corrected (and deleted by the system admin) on the Météo page
       ]
     },

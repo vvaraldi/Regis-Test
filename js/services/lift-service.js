@@ -131,6 +131,46 @@ const LiftService = (() => {
     await db.collection(MECHANICS).doc(mechanic.id).set({ name: mechanic.name, active: false, byUid: user.uid, at: fb.firestore.FieldValue.serverTimestamp() });
   }
 
-  return { STATE, LOG, MECHANICS, NOTE_MAX, NAME_MAX, codeOf, hasCodes, describe, timeLeft, plan, save, addMechanic, removeMechanic };
+  const when = l => ms(l.happenedAt) || ms(l.at) || 0;
+
+  /**
+   * The incidents in a set of log lines, the most recent first: { id, liftId, liftName, liftNumber, sectorName, lines (oldest first),
+   * codes (in order, without repeats), mechanics, start, end (null: still going), minutes (null while going), partial (its first line is
+   * not among the lines given) }
+   */
+  function incidents(lines) {
+    const groups = new Map();
+    (lines || []).forEach(l => { if (!l.incidentId) return; if (!groups.has(l.incidentId)) groups.set(l.incidentId, []); groups.get(l.incidentId).push(l); });
+    return [...groups].map(([id, list]) => {
+      list.sort((a, b) => when(a) - when(b) || (ms(a.at) || 0) - (ms(b.at) || 0));
+      const first = list[0], last = list.slice().reverse().find(l => codeOf(l.code).ends) || null;
+      const start = new Date(when(first)), end = last ? new Date(when(last)) : null;
+      return {
+        id, liftId: first.liftId, liftName: first.liftName, liftNumber: first.liftNumber, sectorName: first.sectorName, lines: list,
+        codes: list.map(l => l.code).filter((c, i, all) => c !== all[i - 1]),
+        mechanics: [...new Set(list.flatMap(l => l.mechanics || []))].sort((a, b) => a.localeCompare(b, 'fr')),
+        start, end, minutes: end ? Math.max(0, Math.round((end - start) / 60000)) : null,
+        partial: !((first.changed || []).includes('code') && codeOf(first.fromCode).ends)
+      };
+    }).sort((a, b) => b.start - a.start);
+  }
+
+  /**
+   * One list of what happened, the most recent first: [{ kind: 'tech' | 'public', when (Date), line }]. tech: lines of lift_log; pub: lines of
+   * status_log about lifts. A public change made with a code is already on the code's line (publicStatus): it is not listed twice.
+   */
+  function journal(tech, pub) {
+    const left = (pub || []).slice();
+    (tech || []).forEach(t => {
+      if (!t.publicStatus) return;
+      const i = left.findIndex(p => p.trailId === t.liftId && p.byUid === t.byUid && p.app === 'meteo' && p.to === t.publicStatus && Math.abs((ms(p.at) || 0) - (ms(t.at) || 0)) <= 60000);
+      if (i >= 0) left.splice(i, 1);
+    });
+    return (tech || []).map(l => ({ kind: 'tech', when: new Date(when(l)), line: l }))
+      .concat(left.map(l => ({ kind: 'public', when: new Date(ms(l.at) || 0), line: l })))
+      .sort((a, b) => b.when - a.when);
+  }
+
+  return { STATE, LOG, MECHANICS, NOTE_MAX, NAME_MAX, codeOf, hasCodes, describe, timeLeft, plan, save, addMechanic, removeMechanic, incidents, journal };
 })();
 if (typeof window !== 'undefined') window.LiftService = LiftService;

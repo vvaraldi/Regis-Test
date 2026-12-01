@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Historique des remontées : incidents, codes, mécaniciens et état public">
+  <meta name="theme-color" content="#ca8a04">
+  <title>Admin remontées</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚠</text></svg>">
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    .ll-filters { display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .ll-filters .form-input, .ll-filters .form-select { width: auto; }
+    .ll-views { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .ll-views [aria-pressed="true"] { border: 2px solid var(--theme-text, #111827); font-weight: 700; }
+    .ll-pill { display: inline-block; border-radius: 999px; padding: 0.1rem 0.6rem; font-weight: 700; font-size: 0.8rem; margin: 0 0.15rem 0.15rem 0; }
+    .ll-pub { color: #fff; }
+    .ll-pub--open { background: #16a34a; }
+    .ll-pub--closed { background: #dc2626; }
+    .ll-pub--unknown { background: #6b7280; }
+    .ll-pub--progressive { background: #f59e0b; color: #1f2937; }
+    .ll-sub { display: block; font-size: 0.8rem; color: var(--theme-text-secondary); }
+    .ll-arrow { margin: 0 0.25rem; color: var(--theme-text-secondary); }
+    .ll-detail td { background: var(--theme-bg, #f9fafb); }
+    .ll-detail ul { margin: 0; padding-left: 1.1rem; }
+    .ll-detail li { margin-bottom: 0.25rem; }
+    .ll-empty { color: var(--theme-text-secondary); }
+    .ll-problem { color: var(--color-danger, #b91c1c); }
+    .ll-when { white-space: nowrap; }
+  </style>
+</head>
+<body data-theme="light" data-module="meteo" data-nav="meteo" data-feature="weather" data-page="meteo-lift-log">
+  <script src="../js/core/config.js"></script>
+  <script src="../js/core/network.js"></script>
+  <script src="../js/core/layout.js"></script>
+  <div id="loading" class="page-loading"><div class="loading-spinner"></div><p class="loading-text">Chargement...</p></div>
+
+  <main id="main-content" class="main" style="display: none;">
+    <h1 class="sr-only">Admin remontées</h1>   <!-- the page title for assistive technology (no visible change) -->
+    <section class="content-section">
+      <div class="section-card">
+        <div class="section-card__header"><h2 class="section-card__title" id="log-title">🚠 Historique des remontées</h2></div>
+        <div class="section-card__body">
+          <div class="ll-filters">
+            <label class="form-label" for="date-filter" style="margin:0;">Période</label>
+            <select class="form-select" id="date-filter" title="Selon l'heure du changement">
+              <option value="all">Toutes les saisons</option>
+              <option value="season" id="season-option" selected>Saison en cours</option><!-- label filled with the dates -->
+              <option value="today">Aujourd'hui</option>
+              <option value="week">7 derniers jours</option>
+              <option value="month">30 derniers jours</option>
+              <option value="custom">Dates personnalisées</option>
+            </select>
+            <span id="custom-date-range" style="display:none; gap:0.5rem; align-items:center;">
+              <input type="date" class="form-input" id="start-date" aria-label="Du">
+              <span>à</span>
+              <input type="date" class="form-input" id="end-date" aria-label="Au">
+            </span>
+            <select class="form-select" id="f-lift" aria-label="Remontée"><option value="">Toutes les remontées</option></select>
+            <select class="form-select" id="f-code" aria-label="Code"><option value="">Tous les codes</option></select>
+            <select class="form-select" id="f-mechanic" aria-label="Mécanicien"><option value="">Tous les mécaniciens</option></select>
+            <select class="form-select" id="f-type" aria-label="Genre de ligne" hidden>
+              <option value="">Codes et état public</option>
+              <option value="tech">Codes seulement</option>
+              <option value="public">État public seulement</option>
+            </select>
+          </div>
+          <div class="ll-views" role="group" aria-label="Présentation">
+            <button type="button" class="btn btn-secondary btn-sm" data-view="incidents" aria-pressed="true">Incidents</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-view="journal" aria-pressed="false">Journal</button>
+          </div>
+          <p class="ll-problem" id="log-problem" role="alert" hidden></p>
+          <div class="data-table__body">
+            <table class="table table--hover table--responsive" id="log-table">
+              <thead id="log-thead"></thead>
+              <tbody id="log-tbody"></tbody>
+            </table>
+          </div>
+          <p class="ll-empty" id="log-empty" style="display:none;"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer footer--simple"><div class="footer__content"><p class="footer__copyright">© 2026 Regis for Mont Orford</p></div></footer>
+
+  <div id="status-messages"></div>
+  <script src="../js/core/utils.js"></script>
+  <script src="../js/core/period-filter.js"></script>
+  <script src="../js/core/theme.js"></script>
+  <script src="../js/core/ui.js"></script>
+  <script src="../js/core/firebase-loader.js"></script>
+  <script src="../js/core/auth.js"></script>
+  <script src="../js/services/trail-service.js"></script>
+  <script src="../js/services/lift-service.js"></script>
+  <script>
+    // Remontées & Météo > Admin remontées (administrators), read only: what happened to the lifts. Two views of the same period:
+    // "Incidents" (from the first code other than Vert to the Vert or Rouge that ends it, with the duration) and "Journal" (every line:
+    // the internal codes, mechanics and notes, and the changes of the public state, from either app).
+    let tech = [];         // the lines of lift_log of the period
+    let pub = [];          // the lines of status_log about lifts, same period
+    let view = 'incidents';
+    const open = new Set();   // the incidents whose detail is shown
+    let periodFilter = null;
+    const el = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const APP_WORD = { regis: 'Régis gère', meteo: 'Remontées & Météo' };
+    const toDate = v => v && typeof v.toDate === 'function' ? v.toDate() : (v ? new Date(v) : null);
+    const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const hm = d => d ? d.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' }) : '';
+    const day = d => d ? d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const duration = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+    const liftName = (number, name) => `${number != null && number !== '' ? number + ' · ' : ''}${name || ''}`;
+
+    // The dates [from, to) that the chosen period covers, for the queries
+    function periodRange(state) {
+      const now = new Date(), tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const read = text => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+      const first = new Date(2000, 0, 1), far = new Date(2100, 0, 1);
+      if (state.value === 'today') return [startOfDay(now), tomorrow];
+      if (state.value === 'week') return [new Date(now.getTime() - 7 * 86400000), tomorrow];
+      if (state.value === 'month') return [new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()), tomorrow];
+      if (state.value === 'season') return [Network.seasonStart(), tomorrow];
+      if (state.value === 'custom') {
+        const from = read(state.start), to = read(state.end);
+        return [from || first, to ? new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1) : far];
+      }
+      return [first, far];
+    }
+
+    const codePill = (id, title) => { const c = LiftService.codeOf(id); return `<span class="ll-pill" style="background:${c.color};color:${c.ink}"${title ? ` title="${esc(title)}"` : ''}>${esc(c.label)}</span>`; };
+    const publicPill = (status, openMode) => `<span class="ll-pill ll-pub ll-pub--${openMode === 'progressive' ? 'progressive' : (status === 'open' || status === 'closed' ? status : 'unknown')}">${esc(TrailService.statusWord({ kind: 'lift', status, openMode }))}</span>`;
+
+    /** The choices of a filter: what the lines hold; the choice made is kept */
+    function options(id, entries) {
+      const select = el(id), chosen = select.value, first = select.options[0].outerHTML;
+      select.innerHTML = first + entries.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('');
+      select.value = entries.some(e => e[0] === chosen) ? chosen : '';
+    }
+    function fillFilters() {
+      const lifts = new Map();
+      pub.forEach(l => lifts.set(l.trailId, liftName(l.trailNumber, l.trailName || l.trailId)));
+      tech.forEach(l => lifts.set(l.liftId, liftName(l.liftNumber, l.liftName || l.liftId)));
+      options('f-lift', [...lifts].sort((a, b) => a[1].localeCompare(b[1], 'fr', { numeric: true })));
+      options('f-code', APP_CONFIG.liftCodes.map(c => [c.id, c.label]));
+      options('f-mechanic', [...new Set(tech.flatMap(l => l.mechanics || []))].sort((a, b) => a.localeCompare(b, 'fr')).map(n => [n, n]));
+    }
+    const filters = () => ({ lift: el('f-lift').value, code: el('f-code').value, mechanic: el('f-mechanic').value, type: el('f-type').value });
+
+    // ---- the incidents ----
+    function incidentRows() {
+      const f = filters();
+      const list = LiftService.incidents(tech).filter(i => (!f.lift || i.liftId === f.lift) && (!f.code || i.lines.some(l => l.code === f.code)) && (!f.mechanic || i.mechanics.includes(f.mechanic)));
+      el('log-thead').innerHTML = '<tr><th scope="col">Date</th><th scope="col">Remontée</th><th scope="col">Codes</th><th scope="col">Début</th><th scope="col">Fin</th><th scope="col">Durée</th><th scope="col">Mécaniciens</th><th scope="col"></th></tr>';
+      el('log-tbody').innerHTML = list.map(i => {
+        const shown = open.has(i.id);
+        const end = i.end ? hm(i.end) + (i.end.toDateString() !== i.start.toDateString() ? ` (${day(i.end)})` : '') : 'En cours';
+        const row = `<tr data-incident="${esc(i.id)}">
+          <td data-label="Date" class="ll-when">${esc(day(i.start))}</td>
+          <td data-label="Remontée"><strong>${esc(liftName(i.liftNumber, i.liftName))}</strong>${i.sectorName ? `<span class="ll-sub">${esc(i.sectorName)}</span>` : ''}</td>
+          <td data-label="Codes">${i.codes.map(c => codePill(c)).join('')}</td>
+          <td data-label="Début" class="ll-when">${esc(hm(i.start))}${i.partial ? '<span class="ll-sub">commencé avant la période</span>' : ''}</td>
+          <td data-label="Fin">${esc(end)}</td>
+          <td data-label="Durée" class="ll-when">${i.minutes === null || i.lines.length === 1 && i.end ? '—' : esc(duration(i.minutes))}</td>
+          <td data-label="Mécaniciens">${esc(i.mechanics.join(', ') || '—')}</td>
+          <td><button type="button" class="btn btn-secondary btn-sm" data-detail="${esc(i.id)}" aria-expanded="${shown ? 'true' : 'false'}">Détail</button></td>
+        </tr>`;
+        const detail = !shown ? '' : `<tr class="ll-detail"><td colspan="8"><ul>${i.lines.map(l => `<li><strong>${esc(hm(toDate(l.happenedAt)))}</strong> ${codePill(l.code)} ${esc(LiftService.describe(l))}`
+          + `${(l.mechanics || []).length ? ' · ' + esc(l.mechanics.join(', ')) : ''}${l.note ? ' · « ' + esc(l.note) + ' »' : ''}${l.publicStatus ? ' · public : ' + publicPill(l.publicStatus, l.publicOpenMode) : ''} <span class="ll-sub" style="display:inline">(${esc(l.byName || '')})</span></li>`).join('')}</ul></td></tr>`;
+        return row + detail;
+      }).join('');
+      return list.length;
+    }
+
+    // ---- the journal ----
+    function journalRows() {
+      const f = filters();
+      const list = LiftService.journal(tech, pub).filter(e => {
+        const l = e.line;
+        if (f.type && e.kind !== f.type) return false;
+        if (f.lift && (e.kind === 'tech' ? l.liftId : l.trailId) !== f.lift) return false;
+        if (f.code && !(e.kind === 'tech' && l.code === f.code)) return false;
+        if (f.mechanic && !(e.kind === 'tech' && (l.mechanics || []).includes(f.mechanic))) return false;
+        return true;
+      });
+      el('log-thead').innerHTML = '<tr><th scope="col">Date</th><th scope="col">Remontée</th><th scope="col">Changement</th><th scope="col">Mécaniciens</th><th scope="col">Note interne</th><th scope="col">État public</th><th scope="col">Par</th></tr>';
+      el('log-tbody').innerHTML = list.map(e => {
+        const l = e.line, d = e.when;
+        const typed = e.kind === 'tech' ? toDate(l.at) : null;
+        const late = typed && d && Math.abs(typed.getTime() - d.getTime()) > 2 * 60000;
+        const when = `<td data-label="Date" class="ll-when"><strong>${esc(hm(d))}</strong> <span class="ll-sub">${esc(day(d))}</span>${late ? `<span class="ll-sub">saisi à ${esc(hm(typed))}</span>` : ''}</td>`;
+        if (e.kind === 'tech') {
+          return `<tr data-id="${esc(l.id)}">${when}
+            <td data-label="Remontée"><strong>${esc(liftName(l.liftNumber, l.liftName))}</strong>${l.sectorName ? `<span class="ll-sub">${esc(l.sectorName)}</span>` : ''}</td>
+            <td data-label="Changement">${(l.changed || []).includes('code') ? codePill(l.fromCode) + '<span class="ll-arrow">→</span>' : ''}${codePill(l.code)}<span class="ll-sub">${esc(LiftService.describe(l))}</span></td>
+            <td data-label="Mécaniciens">${esc((l.mechanics || []).join(', ') || '—')}</td>
+            <td data-label="Note interne">${esc(l.note || '—')}</td>
+            <td data-label="État public">${l.publicStatus ? publicPill(l.publicStatus, l.publicOpenMode) : '—'}</td>
+            <td data-label="Par">${esc(l.byName || '')}</td></tr>`;
+        }
+        return `<tr data-id="${esc(l.id)}">${when}
+          <td data-label="Remontée"><strong>${esc(liftName(l.trailNumber, l.trailName || l.trailId))}</strong>${l.sectorName ? `<span class="ll-sub">${esc(l.sectorName)}</span>` : ''}</td>
+          <td data-label="Changement">${publicPill(l.from, l.fromOpenMode)}<span class="ll-arrow">→</span>${publicPill(l.to, l.openMode)}<span class="ll-sub">État public · ${esc(APP_WORD[l.app] || l.app || '')}${l.mode === 'sector' ? ' · un secteur' : l.mode === 'mountain' ? ' · toute la montagne' : ''}</span></td>
+          <td data-label="Mécaniciens">—</td>
+          <td data-label="Note interne">—</td>
+          <td data-label="État public">${publicPill(l.to, l.openMode)}${l.reason ? `<span class="ll-sub">${esc(l.reason)}</span>` : ''}</td>
+          <td data-label="Par">${esc(l.byName || '')}</td></tr>`;
+      }).join('');
+      return list.length;
+    }
+
+    function render() {
+      el('f-type').hidden = view !== 'journal';
+      document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view ? 'true' : 'false'));
+      const n = view === 'journal' ? journalRows() : incidentRows();
+      el('log-title').textContent = `🚠 ${view === 'journal' ? 'Journal des remontées' : 'Incidents des remontées'} · ${PeriodFilter.label(periodFilter.state())} (${n})`;
+      el('log-empty').textContent = view === 'journal' ? 'Aucune ligne pour ces choix.' : 'Aucun incident pour ces choix.';
+      el('log-empty').style.display = n ? 'none' : '';
+    }
+
+    async function readLines(collection, field, from, to, state) {
+      const snap = await db.collection(collection)
+        .where(field, '>=', firebase.firestore.Timestamp.fromDate(from))
+        .where(field, '<', firebase.firestore.Timestamp.fromDate(to))
+        .orderBy(field, 'desc').get();
+      return snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(l => Network.matches(l) && PeriodFilter.matches(toDate(l[field]), state));
+    }
+
+    let asked = 0;
+    async function load() {
+      const mine = ++asked, state = periodFilter.state(), [from, to] = periodRange(state);
+      const problems = [];
+      const guard = (promise, what) => promise.catch(e => { console.error('Admin remontées:', e); problems.push(what); return []; });
+      const [a, b] = await Promise.all([
+        guard(readLines(LiftService.LOG, 'happenedAt', from, to, state), 'les codes'),
+        guard(readLines('status_log', 'at', from, to, state), 'l\'état public')
+      ]);
+      if (mine !== asked) return;   // a later choice of period is already being read
+      tech = a;
+      pub = b.filter(l => l.kind === 'lift' && l.action !== 'ignore');
+      el('log-problem').textContent = problems.length ? `Impossible de lire ${problems.join(' et ')} (les règles Firebase à jour sont-elles publiées ?).` : '';
+      el('log-problem').hidden = !problems.length;
+      fillFilters();
+      render();
+    }
+
+    function initLiftLog() {
+      ['f-lift', 'f-code', 'f-mechanic', 'f-type'].forEach(id => el(id).addEventListener('change', render));
+      document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; render(); }));
+      el('log-tbody').addEventListener('click', e => { const b = e.target.closest('[data-detail]'); if (!b) return; const id = b.dataset.detail; if (open.has(id)) open.delete(id); else open.add(id); render(); });
+      periodFilter = PeriodFilter.attach({
+        select: el('date-filter'), custom: el('custom-date-range'),
+        start: el('start-date'), end: el('end-date'),
+        seasonOption: el('season-option'),
+        onChange: load
+      });
+      checkAuthStatus({
+        requireAuth: true,
+        requiredRoles: ['admin', 'system_admin'],
+        requiredFeature: 'weather',
+        featureMessage: 'La météo n\'est pas utilisée pendant la saison vélo.',
+        onAuthenticated: () => {
+          document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(link => link.style.display = '');
+          return load();
+        }
+      });
+    }
+
+    onFirebaseReady(initLiftLog);
+  </script>
+</body>
+</html>
