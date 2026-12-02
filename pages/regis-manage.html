@@ -102,14 +102,21 @@
     .rg-comment { flex-basis: 100%; font-size: 0.75rem; line-height: 1.15; color: var(--theme-text-secondary); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rg-count--prog strong { color: #b45309; }
     /* the temporary closures: one card per activity at the top; a trail under a closure has a red ring round its button (its state is the one UNDER the closure) */
-    .rg-closures { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem; }
-    .rg-closures-title { margin: 0 0 0.5rem; font-size: 1.05rem; }
-    .rg-closure { border: 1px solid var(--theme-border, #e5e7eb); border-radius: 12px; padding: 0.7rem 0.9rem; background: var(--theme-surface, #fff); }
-    .rg-closure--closed { border: 2px solid #dc2626; background: rgba(220, 38, 38, 0.06); }
+    .rg-closures-bar { border: 1px solid var(--theme-border, #e5e7eb); border-radius: 12px; background: var(--theme-surface, #fff); padding: 0.35rem 0.8rem; }
+    .rg-closures-head { display: flex; align-items: center; gap: 0.4rem; }
+    .rg-closures-title { margin: 0; font-size: 0.95rem; }
+    .rg-closures-arrow { background: none; border: 0; padding: 0 0.45rem 0 0.1rem; cursor: pointer; font-size: 1.2rem; line-height: 1; color: var(--theme-text, #1f2937); }
+    .rg-closures-arrow[hidden] { display: none; }
+    .rg-closures-alert { font-size: 0.8rem; font-weight: 700; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 999px; padding: 0.02rem 0.55rem; }
+    .rg-closures { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.25rem; padding: 0.4rem 0 0.2rem; }
+    .rg-closures[hidden] { display: none; }
+    .rg-closure { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.75rem; }
+    .rg-closure--closed { border: 2px solid #dc2626; background: rgba(220, 38, 38, 0.06); border-radius: 10px; padding: 0.35rem 0.7rem; }
     .rg-closure__name { font-weight: 700; }
-    .rg-closure__state { font-weight: 600; margin: 0.15rem 0; color: #15803d; }
+    .rg-closure__state { font-weight: 600; font-size: 0.85rem; color: #15803d; }
     .rg-closure--closed .rg-closure__state { color: #b91c1c; }
-    .rg-closure__meta { font-size: 0.8rem; color: var(--theme-text-secondary); margin-bottom: 0.55rem; }
+    .rg-closure__meta { font-size: 0.8rem; color: var(--theme-text-secondary); }
+    .rg-closure .btn { padding: 0.2rem 0.65rem; font-size: 0.85rem; }
     .rg-closure__counts { display: flex; gap: 0.4rem 1rem; flex-wrap: wrap; margin: 0.4rem 0 0.9rem; font-size: 0.9rem; }
     .rg-closure__counts i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-right: 0.35rem; vertical-align: -1px; }
     .rg-row--under .rg-status { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #dc2626; margin: 0 4px; }
@@ -151,11 +158,13 @@
     </div>
 
     <section class="content-section" id="closures-section" hidden>
-      <div class="section-card">
-        <div class="section-card__body">
+      <div class="rg-closures-bar">
+        <div class="rg-closures-head">
+          <button type="button" class="rg-closures-arrow" id="closures-toggle" aria-expanded="false" aria-controls="closures" title="Afficher les fermetures temporaires">▸</button>
           <h2 class="rg-closures-title">Fermetures temporaires</h2>
-          <div class="rg-closures" id="closures"></div>
+          <span class="rg-closures-alert" id="closures-alert" hidden>fermeture en cours</span>
         </div>
+        <div class="rg-closures" id="closures" hidden></div>
       </div>
     </section>
 
@@ -389,26 +398,36 @@
       const at = toDate(v.at);
       const since = closed ? `Depuis ${at ? day(at) + ' à ' + hm(at) : 'un moment'}${v.byName ? ' par ' + esc(v.byName) : ''}${v.reason ? ' — ' + esc(v.reason) : ''}` : '';
       return `<div class="rg-closure${closed ? ' rg-closure--closed' : ''}" data-activity="${esc(a.id)}">
-        <div class="rg-closure__name">${esc(a.label)}</div>
-        <div class="rg-closure__state">${closed ? 'Fermé temporairement' : 'Ouvert normalement'}</div>
-        <div class="rg-closure__meta">${closed ? since + '<br>' + v.under + ' ' + esc(a.noun) : v.total + ' ' + esc(a.noun)}</div>
+        <span class="rg-closure__name">${esc(a.label)}</span>
+        ${closed ? '<span class="rg-closure__state">Fermé temporairement</span>' : ''}
+        ${closed ? `<span class="rg-closure__meta">${since}</span>` : ''}
         <button type="button" class="btn btn-secondary" data-act="${closed ? 'closure-open' : 'closure-close'}" data-activity="${esc(a.id)}">${closed ? '↩ Rouvrir (retour à l’état d’avant)' : '⏸ Fermer temporairement'}</button>
       </div>`;
     }
+    // The strip is folded by default (an arrow beside the title opens it). While an activity is closed temporarily it stays open and cannot be folded.
+    let closuresOpen = false;
     function renderClosures() {
       const list = ClosureService.activitiesOf(Network.current()).filter(a => ClosureService.trailsOf(a.id, trails).length || ClosureService.closedTrails(a.id, trails).length);
       el('closures-section').hidden = !list.length;
-      el('closures').innerHTML = list.map(closureCardHtml).join('');
+      const anyClosed = list.some(a => { const v = closureView(a.id); return v.active || v.under > 0; });
+      const open = anyClosed || closuresOpen;
+      el('closures').hidden = !open;
+      el('closures').innerHTML = open ? list.map(closureCardHtml).join('') : '';
       el('closures').querySelectorAll('button').forEach(b => { b.disabled = busy; });
+      const toggle = el('closures-toggle');
+      toggle.hidden = anyClosed;   // nothing to fold while a closure is in progress
+      toggle.textContent = open ? '▾' : '▸';
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      toggle.title = open ? 'Replier les fermetures temporaires' : 'Afficher les fermetures temporaires';
+      el('closures-alert').hidden = !anyClosed;
     }
     /** The question: closing asks for a reason, reopening says what comes back. Resolves { ok, reason }. */
     function askClosure(kind, a) {
       const v = closureView(a.id), name = 'le ' + a.label.toLowerCase();
       const closing = kind === 'close';
       el('closure-title').textContent = closing ? `Fermer temporairement ${name} ?` : `Rouvrir ${name} ?`;
-      const n = closing ? ClosureService.trailsOf(a.id, trails).filter(t => !t.overridden).length : v.under;
       el('closure-text').textContent = closing
-        ? `${n} ${a.noun} seront affichés fermés au public. L’état actuel de chacun est gardé pour la réouverture.`
+        ? `Les ${a.noun} seront affichés fermés au public. L’état actuel de chacun est gardé pour la réouverture.`
         : `Chaque sentier reprend son état d’avant la fermeture, y compris les changements faits depuis :`;
       const dot = (c, count, word) => count ? `<span><i style="background:${c}"></i>${count} ${word}</span>` : '';
       el('closure-counts').innerHTML = closing ? '' : dot('#16a34a', v.counts.open - v.counts.progressive, 'ouverts') + dot('#f59e0b', v.counts.progressive, 'en ouverture progressive') + dot('#dc2626', v.counts.closed, 'fermés');
@@ -434,13 +453,13 @@
       if (!answer.ok) return;
       run(async () => {
         if (kind === 'close') {
-          const r = await ClosureService.close(db, firebase, id, trails, answer.reason, context('mountain', a.label, answer.reason));
+          await ClosureService.close(db, firebase, id, trails, answer.reason, context('mountain', a.label, answer.reason));
           await load();
-          showMessage(`${a.label} : fermé temporairement (${r.closed} ${a.noun}).`, 'success', 5000);
+          showMessage(`${a.label} : fermé temporairement.`, 'success', 5000);
         } else {
-          const r = await ClosureService.reopen(db, firebase, id, context('mountain', a.label));
+          await ClosureService.reopen(db, firebase, id, context('mountain', a.label));
           await load();
-          showMessage(`${a.label} : rouvert, retour à l’état d’avant (${r.restored} ${a.noun}).`, 'success', 5000);
+          showMessage(`${a.label} : rouvert, retour à l’état d’avant.`, 'success', 5000);
         }
       });
     }
@@ -720,6 +739,7 @@
 
     function initRegis() {
       el('sectors').addEventListener('click', onClick);
+      el('closures-toggle').addEventListener('click', () => { closuresOpen = !closuresOpen; renderClosures(); });
       el('closures').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) closureAction(b.dataset.act === 'closure-open' ? 'open' : 'close', b.dataset.activity); });
       el('mountain-open').addEventListener('click', () => mountainAll('open'));
       el('mountain-close').addEventListener('click', () => mountainAll('closed'));
