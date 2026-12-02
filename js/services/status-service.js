@@ -67,9 +67,17 @@ const StatusService = (() => {
     };
   }
 
+  /**
+   * The state a trail will get back when its activity is reopened (trails/{id}.underlying { status, openMode, note, closure }), or null. While the
+   * activity is closed temporarily the trail document says "closed" for the public and a change made by the crew goes HERE instead
+   * (see TrailService.crewView, js/services/closure-service.js). Its log lines carry closure + closurePhase 'under': they are not public.
+   */
+  const underOf = trail => (trail && trail.underlying && typeof trail.underlying === 'object') ? trail.underlying : null;
+
   function logLine(trail, fields, ctx, fb, batchId) {
     const rec = recommendationOf(trail);
-    return Object.assign({
+    const under = underOf(trail);
+    return Object.assign(under ? { closure: under.closure || null, closurePhase: 'under' } : {}, {
       network: trail.network || ctx.network || null,
       trailId: trail.id,
       trailName: trail.name || trail.id,
@@ -134,13 +142,17 @@ const StatusService = (() => {
       const batch = db.batch();
       todo.slice(i, i + CHUNK).forEach(t => {
         const rec = recommendationOf(t);
-        const patch = { status, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
+        const under = underOf(t);
+        const mode = openedMode(t, status, ctx);
+        // under a temporary closure the public still sees "closed": the change is made to the state underneath (no `lastUpdated`: nothing public changed)
+        const patch = under ? { underlying: { status, openMode: mode, note: null, closure: under.closure || null } } : { status, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
         if (rec && rec.status === status) accepted.push(rec);
         if (t.recommendation && (!rec || rec.status === status)) patch.recommendation = null;   // accepted (or stale)
         // a new status ends what described the old one: the sub-state ("Ouvert damé") and the comment
-        const mode = openedMode(t, status, ctx);
-        if (mode || t.openMode) patch.openMode = mode;
-        if (t.note) patch.note = null;
+        if (!under) {
+          if (mode || t.openMode) patch.openMode = mode;
+          if (t.note) patch.note = null;
+        }
         batch.update(db.collection('trails').doc(t.id), patch);
         batch.set(db.collection(LOG).doc(), logLine(t, Object.assign({ action: 'status', from: statusOf(t), to: status, decision: rec && rec.status === status ? 'accepted' : null }, modeFields(t, mode)), ctx, fb, batchId));
       });
@@ -185,7 +197,9 @@ const StatusService = (() => {
     if (sameStatus && (openModeOf(trail) || null) === mode && noteText(trail.note) === note) return { changed: 0 };
     const rec = recommendationOf(trail);
     const accepts = !!rec && rec.status === status;
-    const patch = { status, openMode: mode, note: note || null, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
+    const under = underOf(trail);
+    const patch = under ? { underlying: { status, openMode: mode, note: note || null, closure: under.closure || null } }
+      : { status, openMode: mode, note: note || null, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
     if (trail.recommendation && (!rec || accepts)) patch.recommendation = null;
     const batch = db.batch();
     batch.update(db.collection('trails').doc(trail.id), patch);
@@ -208,6 +222,6 @@ const StatusService = (() => {
     return { changed: 1 };
   }
 
-  return { LOG, NOTE_MAX, statusOf, openModeOf, recommendationOf, recommendationFrom, outcomeText, change, update, ignore };
+  return { LOG, NOTE_MAX, underOf, statusOf, openModeOf, recommendationOf, recommendationFrom, outcomeText, change, update, ignore };
 })();
 if (typeof window !== 'undefined') window.StatusService = StatusService;

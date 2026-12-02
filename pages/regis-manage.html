@@ -101,6 +101,19 @@
     .rg-mode--progressive { background: rgba(245,158,11,0.2); color: #92400e; font-weight: 600; }
     .rg-comment { flex-basis: 100%; font-size: 0.75rem; line-height: 1.15; color: var(--theme-text-secondary); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rg-count--prog strong { color: #b45309; }
+    /* the temporary closures: one card per activity at the top; a trail under a closure has a red ring round its button (its state is the one UNDER the closure) */
+    .rg-closures { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem; }
+    .rg-closures-title { margin: 0 0 0.5rem; font-size: 1.05rem; }
+    .rg-closure { border: 1px solid var(--theme-border, #e5e7eb); border-radius: 12px; padding: 0.7rem 0.9rem; background: var(--theme-surface, #fff); }
+    .rg-closure--closed { border: 2px solid #dc2626; background: rgba(220, 38, 38, 0.06); }
+    .rg-closure__name { font-weight: 700; }
+    .rg-closure__state { font-weight: 600; margin: 0.15rem 0; color: #15803d; }
+    .rg-closure--closed .rg-closure__state { color: #b91c1c; }
+    .rg-closure__meta { font-size: 0.8rem; color: var(--theme-text-secondary); margin-bottom: 0.55rem; }
+    .rg-closure__counts { display: flex; gap: 0.4rem 1rem; flex-wrap: wrap; margin: 0.4rem 0 0.9rem; font-size: 0.9rem; }
+    .rg-closure__counts i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-right: 0.35rem; vertical-align: -1px; }
+    .rg-row--under .rg-status { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #dc2626; margin: 0 4px; }
+    .rg-public { font-size: 0.7rem; line-height: 1.2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 999px; padding: 0.02rem 0.45rem; white-space: nowrap; }
     .rg-code { font-size: 0.72rem; line-height: 1.2; border-radius: 4px; padding: 0.05rem 0.45rem; font-weight: 700; white-space: nowrap; }   /* the internal technical code of a lift */
 
     /* the arrow beside the status: a recommendation to change it (green = open, red = close); clicking it ignores the recommendation */
@@ -137,6 +150,15 @@
       </div>
     </div>
 
+    <section class="content-section" id="closures-section" hidden>
+      <div class="section-card">
+        <div class="section-card__body">
+          <h2 class="rg-closures-title">Fermetures temporaires</h2>
+          <div class="rg-closures" id="closures"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="content-section">
       <div class="section-card">
         <div class="section-card__body">
@@ -171,6 +193,25 @@
     </div>
   </div>
 
+  <!-- Close an activity temporarily / reopen it: the question, the reason (closing) or what comes back (reopening) -->
+  <div class="rg-modal" id="closure-modal" role="dialog" aria-modal="true" aria-labelledby="closure-title">
+    <div class="rg-modal__content" style="max-width: 460px;">
+      <div class="rg-modal__header"><h3 class="rg-modal__title" id="closure-title">-</h3><button type="button" class="rg-modal__close" id="closure-x" aria-label="Fermer">×</button></div>
+      <div class="rg-modal__body">
+        <p id="closure-text"></p>
+        <div class="rg-closure__counts" id="closure-counts"></div>
+        <div id="closure-reason-box">
+          <label class="form-label" for="closure-reason">Raison (facultatif, visible au public)</label>
+          <input type="text" class="form-input" id="closure-reason" maxlength="200" placeholder="Ex : vent violent" autocomplete="off">
+        </div>
+        <div class="rg-state__foot">
+          <button type="button" class="btn btn-secondary" id="closure-cancel">Annuler</button>
+          <button type="button" class="btn btn-primary" id="closure-ok">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="status-messages"></div>
 
   <script src="../js/core/utils.js"></script>
@@ -181,6 +222,7 @@
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/status-service.js"></script>
+  <script src="../js/services/closure-service.js"></script>
   <script src="../js/services/status-window.js"></script>
   <script src="../js/services/lift-service.js"></script>
   <script src="../js/core/live-listener.js"></script>
@@ -243,7 +285,7 @@
       const list = [];
       snap.forEach(doc => {
         const trail = { id: doc.id, ...doc.data() };
-        if (Network.matches(trail) && !TrailService.isArchived(trail)) list.push(trail);
+        if (Network.matches(trail) && !TrailService.isArchived(trail)) list.push(TrailService.crewView(trail));   // under a temporary closure: the state underneath (overridden: true)
       });
       return list;
     }
@@ -332,6 +374,77 @@
         error => console.error('Régis gère: the live update stopped.', error), { onState: setLiveState });
     }
 
+    // ---- the temporary closures (js/services/closure-service.js): one card per activity of this network ----
+    let closures = {};   // activity id -> its record (temporary_closures/{id}), kept live
+    function startClosures() {
+      LiveListener.watch(() => db.collection(ClosureService.COLLECTION).where('network', '==', Network.current()), snap => {
+        closures = {};
+        snap.forEach(doc => { closures[doc.id] = doc.data(); });
+        if (extrasLoaded) render();
+      }, error => console.warn('Régis gère: the temporary closures cannot be read.', error));
+    }
+    const closureView = id => ClosureService.view(id, closures[id], trails);
+    function closureCardHtml(a) {
+      const v = closureView(a.id), closed = v.active || v.under > 0;
+      const at = toDate(v.at);
+      const since = closed ? `Depuis ${at ? day(at) + ' à ' + hm(at) : 'un moment'}${v.byName ? ' par ' + esc(v.byName) : ''}${v.reason ? ' — ' + esc(v.reason) : ''}` : '';
+      return `<div class="rg-closure${closed ? ' rg-closure--closed' : ''}" data-activity="${esc(a.id)}">
+        <div class="rg-closure__name">${esc(a.label)}</div>
+        <div class="rg-closure__state">${closed ? 'Fermé temporairement' : 'Ouvert normalement'}</div>
+        <div class="rg-closure__meta">${closed ? since + '<br>' + v.under + ' ' + esc(a.noun) : v.total + ' ' + esc(a.noun)}</div>
+        <button type="button" class="btn btn-secondary" data-act="${closed ? 'closure-open' : 'closure-close'}" data-activity="${esc(a.id)}">${closed ? '↩ Rouvrir (retour à l’état d’avant)' : '⏸ Fermer temporairement'}</button>
+      </div>`;
+    }
+    function renderClosures() {
+      const list = ClosureService.activitiesOf(Network.current()).filter(a => ClosureService.trailsOf(a.id, trails).length || ClosureService.closedTrails(a.id, trails).length);
+      el('closures-section').hidden = !list.length;
+      el('closures').innerHTML = list.map(closureCardHtml).join('');
+      el('closures').querySelectorAll('button').forEach(b => { b.disabled = busy; });
+    }
+    /** The question: closing asks for a reason, reopening says what comes back. Resolves { ok, reason }. */
+    function askClosure(kind, a) {
+      const v = closureView(a.id), name = 'le ' + a.label.toLowerCase();
+      const closing = kind === 'close';
+      el('closure-title').textContent = closing ? `Fermer temporairement ${name} ?` : `Rouvrir ${name} ?`;
+      const n = closing ? ClosureService.trailsOf(a.id, trails).filter(t => !t.overridden).length : v.under;
+      el('closure-text').textContent = closing
+        ? `${n} ${a.noun} seront affichés fermés au public. L’état actuel de chacun est gardé pour la réouverture.`
+        : `Chaque sentier reprend son état d’avant la fermeture, y compris les changements faits depuis :`;
+      const dot = (c, count, word) => count ? `<span><i style="background:${c}"></i>${count} ${word}</span>` : '';
+      el('closure-counts').innerHTML = closing ? '' : dot('#16a34a', v.counts.open - v.counts.progressive, 'ouverts') + dot('#f59e0b', v.counts.progressive, 'en ouverture progressive') + dot('#dc2626', v.counts.closed, 'fermés');
+      el('closure-reason-box').hidden = !closing;
+      el('closure-reason').value = '';
+      el('closure-ok').textContent = closing ? 'Fermer temporairement' : 'Rouvrir';
+      const modal = el('closure-modal');
+      return new Promise(resolve => {
+        const done = result => { modal.classList.remove('show'); document.removeEventListener('keydown', onKey); resolve(result); };
+        const onKey = e => { if (e.key === 'Escape') done({ ok: false }); else if (e.key === 'Enter' && e.target.id !== 'closure-cancel' && e.target.id !== 'closure-x') { e.preventDefault(); done({ ok: true, reason: el('closure-reason').value }); } };
+        el('closure-ok').onclick = () => done({ ok: true, reason: el('closure-reason').value });
+        el('closure-cancel').onclick = el('closure-x').onclick = () => done({ ok: false });
+        modal.onclick = e => { if (e.target === modal) done({ ok: false }); };
+        document.addEventListener('keydown', onKey);
+        modal.classList.add('show');
+        (closing ? el('closure-reason') : el('closure-ok')).focus();
+      });
+    }
+    async function closureAction(kind, id) {
+      const a = ClosureService.activitiesOf(Network.current()).find(x => x.id === id);
+      if (!a || busy) return;
+      const answer = await askClosure(kind, a);
+      if (!answer.ok) return;
+      run(async () => {
+        if (kind === 'close') {
+          const r = await ClosureService.close(db, firebase, id, trails, answer.reason, context('mountain', a.label, answer.reason));
+          await load();
+          showMessage(`${a.label} : fermé temporairement (${r.closed} ${a.noun}).`, 'success', 5000);
+        } else {
+          const r = await ClosureService.reopen(db, firebase, id, context('mountain', a.label));
+          await load();
+          showMessage(`${a.label} : rouvert, retour à l’état d’avant (${r.restored} ${a.noun}).`, 'success', 5000);
+        }
+      });
+    }
+
     // ---- the technical code of each lift (Remontées & Météo > Remontées): shown here, never changed here ----
     let liftStates = null;   // lift id -> its state; null: not read (or not allowed yet): no code is shown
     function startLiftCodes() {
@@ -408,10 +521,12 @@
       const modeTag = tag ? `<span class="rg-mode rg-mode--${tag}">${esc(word)}</span>` : '';
       const commentHtml = comment ? `<span class="rg-comment" title="${esc(comment)}">${esc(comment)}</span>` : '';
       const dotClass = mode === 'progressive' ? 'progressive' : status;
-      const dotTitle = hasWindow ? `${word} - cliquer pour changer l'état` : `${STATUS_WORD[status]} - cliquer pour ${status === 'open' ? 'fermer' : 'ouvrir'}`;
-      return `<div class="rg-row${rec ? ' rg-row--reco' : ''}" data-id="${esc(t.id)}">
+      const over = !!t.overridden;   // its activity is closed temporarily: this is the state underneath, the public sees "closed"
+      const dotTitle = (hasWindow ? `${word} - cliquer pour changer l'état` : `${STATUS_WORD[status]} - cliquer pour ${status === 'open' ? 'fermer' : 'ouvrir'}`) + (over ? ' (fermé temporairement : le public voit fermé)' : '');
+      const publicTag = over ? '<span class="rg-public" title="Fermeture temporaire : le public voit ce sentier fermé">public : fermé</span>' : '';
+      return `<div class="rg-row${rec ? ' rg-row--reco' : ''}${over ? ' rg-row--under' : ''}" data-id="${esc(t.id)}">
         <span class="rg-num">${esc(TrailService.markerLabel(t))}</span>
-        <span class="rg-main"><span class="rg-name">${esc(t.name || t.id)}</span>${codeHtml(t)}${modeTag}${note}${commentHtml}</span>
+        <span class="rg-main"><span class="rg-name">${esc(t.name || t.id)}</span>${publicTag}${codeHtml(t)}${modeTag}${note}${commentHtml}</span>
         ${arrow}
         <button type="button" class="rg-status rg-status--${dotClass}" data-act="${hasWindow ? 'state' : 'toggle'}" data-id="${esc(t.id)}" title="${esc(dotTitle)}" aria-label="${esc(dotTitle)}"${hasWindow ? ' aria-haspopup="dialog"' : ''}></button>
       </div>`;
@@ -454,6 +569,7 @@
     function render() {
       const shown = onlyReco ? trails.filter(t => recOf(t)) : trails;
       el('mountain-counts').innerHTML = countsHtml(countOf(trails));
+      renderClosures();
       renderFilter();
       const html = groupDefs().filter(g => !hiddenGroups[g.id]).map(g => {
         // sectors in order, then what has no sector
@@ -604,6 +720,7 @@
 
     function initRegis() {
       el('sectors').addEventListener('click', onClick);
+      el('closures').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) closureAction(b.dataset.act === 'closure-open' ? 'open' : 'close', b.dataset.activity); });
       el('mountain-open').addEventListener('click', () => mountainAll('open'));
       el('mountain-close').addEventListener('click', () => mountainAll('closed'));
       el('fold-all').addEventListener('click', () => { document.querySelectorAll('.rg-sector').forEach(b => folded.add(b.dataset.group + '|' + b.dataset.sector)); saveFolded(); render(); });
@@ -622,6 +739,7 @@
           // other people change statuses and inspect meanwhile: a live listener (no polling), paused when the tab stays hidden for 5 minutes
           startLive();
           startLiftCodes();
+          startClosures();
         }
       });
     }

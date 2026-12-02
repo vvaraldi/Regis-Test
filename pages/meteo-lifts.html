@@ -21,6 +21,8 @@
     .lf-status:disabled { opacity: 0.55; cursor: wait; }
     .lf-status--open { background: #16a34a; }
     .lf-status--closed { background: #dc2626; }
+    .lf-status--under { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #dc2626; margin: 0 4px; }   /* the lift's activity is closed temporarily: this is the state underneath, the public sees closed */
+    .lf-public { font-size: 0.7rem; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 999px; padding: 0.02rem 0.45rem; margin-left: 0.4rem; white-space: nowrap; }
     .lf-status--progressive { background: #f59e0b; color: #1f2937; }   /* open, but not fully (after --open) */
     .lf-status--unknown { background: #6b7280; }
     .lf-hint { margin: 0 0 0.75rem; color: var(--theme-text-secondary); font-size: 0.9rem; }
@@ -143,8 +145,9 @@
     function renderLifts() {
       el('lifts-list').innerHTML = lifts.map(l => {
         const status = StatusService.statusOf(l), word = TrailService.statusWord(l), comment = TrailService.noteOf(l);
-        const look = status + (TrailService.openModeOf(l) === 'progressive' ? ' lf-status--progressive' : '');
-        return `<div class="lf-row" data-id="${escapeHtml(l.id)}"><span class="lf-main"><span class="lf-name">${escapeHtml(l.name || l.id)}${l.number != null && l.number !== '' ? `<small>n° ${escapeHtml(String(l.number))}</small>` : ''}</span>${comment ? `<span class="lf-comment">${escapeHtml(comment)}</span>` : ''}</span>`
+        const look = status + (TrailService.openModeOf(l) === 'progressive' ? ' lf-status--progressive' : '') + (l.overridden ? ' lf-status--under' : '');
+        const publicTag = l.overridden ? '<span class="lf-public" title="Fermeture temporaire : le public voit cette remontée fermée">public : fermé</span>' : '';
+        return `<div class="lf-row" data-id="${escapeHtml(l.id)}"><span class="lf-main"><span class="lf-name">${escapeHtml(l.name || l.id)}${l.number != null && l.number !== '' ? `<small>n° ${escapeHtml(String(l.number))}</small>` : ''}${publicTag}</span>${comment ? `<span class="lf-comment">${escapeHtml(comment)}</span>` : ''}</span>`
           + `<button type="button" class="lf-status lf-status--${look}" data-lift="${escapeHtml(l.id)}" ${liftsBusy ? 'disabled' : ''} aria-haspopup="dialog" title="${escapeHtml(word)} - cliquer pour changer l'état">${status === 'unknown' ? '' : '● '}${escapeHtml(word)}</button></div>`;
       }).join('');
       el('lifts-empty').hidden = lifts.length > 0;
@@ -153,7 +156,7 @@
 
     const liftsOf = snap => {
       const list = [];
-      snap.forEach(doc => { const t = { id: doc.id, ...doc.data() }; if (Network.matches(t) && t.archived !== true && t.kind === 'lift') list.push(t); });
+      snap.forEach(doc => { const t = { id: doc.id, ...doc.data() }; if (Network.matches(t) && t.archived !== true && t.kind === 'lift') list.push(TrailService.crewView(t)); });   // under a temporary closure: the state underneath
       return list.sort(TrailService.compare);
     };
 

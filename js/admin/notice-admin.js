@@ -84,7 +84,8 @@ const NoticeAdmin = (() => {
 
   /** What is waiting: the changes that would really be told (cancelled ones are not in the queue), and whether a reading is waiting */
   function pendingOf(entries) {
-    const rows = (entries || []).filter(e => e.kind === 'status' && NoticeText.categoryOf(e));
+    // a temporary closure of a whole activity (or its reopening) counts for one change, whatever the number of trails
+    const rows = (entries || []).filter(e => (e.kind === 'status' && NoticeText.categoryOf(e)) || (e.kind === 'closure' && e.from !== e.to));
     const weather = (entries || []).some(e => e.kind === 'weather');
     return { changes: rows.length, weather, oldest: (entries || []).reduce((m, e) => { const t = msOf(e.firstAt); return t && (!m || t < m) ? t : m; }, 0) };
   }
@@ -215,7 +216,7 @@ const NoticeAdmin = (() => {
           if (d && d.recordedAt) weather = { locationName: d.locationName || '', recordedAt: new Date(msOf(d.recordedAt)).toISOString(), measures: d.measures || {} };
         }
       } catch (e) { console.warn('Notice preview:', e); }
-      built = NoticeText.build({ entries, weather, sectors, now });
+      built = NoticeText.build({ entries, closures: queue.filter(e => e.kind === 'closure'), weather, sectors, now });
       kind = 'Ce qui partirait maintenant (les changements en attente).';
     }
     if (!built) { built = NoticeText.build(NoticeText.sample(now)); kind = 'Exemple inventé : rien n’est en attente.'; }

@@ -104,7 +104,9 @@
     const sectors = new Map((i.sectors || []).map(s => [s.id, s]));
     const buckets = { closing: [], opening: [], mode: [] };
     (i.entries || []).forEach(e => { const c = categoryOf(e); if (c) buckets[c].push(e); });
-    const total = buckets.closing.length + buckets.opening.length + buckets.mode.length;
+    // a temporary closure of a whole activity (or its reopening) is ONE line, never one per trail: { label, noun, to (closed now), reason, count }
+    const shut = (i.closures || []).filter(c => c && c.label && c.to === true), reopened = (i.closures || []).filter(c => c && c.label && c.to === false);
+    const total = buckets.closing.length + buckets.opening.length + buckets.mode.length + shut.length + reopened.length;
     const weather = i.weather || null;
     if (!total && !weather) return null;
 
@@ -130,11 +132,15 @@
       });
       blocks.push(rows.join('\n'));
     };
+    // the closures of a whole activity first (they are not part of the 20 lines: one line each)
+    if (shut.length) blocks.push(['FERMETURES TEMPORAIRES (' + shut.length + ')'].concat(shut.map(c => '• ' + c.label + ' — fermeture temporaire' + (c.reason ? ' (' + String(c.reason).replace(/\s+/g, ' ').trim() + ')' : '') + (c.count ? ' — ' + c.count + ' ' + (c.noun || 'sentiers') : ''))).join('\n'));
+    if (reopened.length) blocks.push(['RÉOUVERTURES (' + reopened.length + ')'].concat(reopened.map(c => '• ' + c.label + ' — réouverture, retour à l’état d’avant')).join('\n'));
     // closings first: if the list is cut, what is dropped is an opening, never a closing
     section('FERMETURES', buckets.closing, 'closing');
     section('OUVERTURES', buckets.opening, 'opening');
     section('CHANGEMENTS D’OUVERTURE', buckets.mode, 'mode');
-    const shown = max - budget, more = total - shown;
+    const trailsTotal = buckets.closing.length + buckets.opening.length + buckets.mode.length;
+    const shown = max - budget, more = trailsTotal - shown;
     if (more > 0) blocks.push('… et ' + more + ' autre' + (more > 1 ? 's' : '') + ' changement' + (more > 1 ? 's' : '') + (i.link ? ' (voir la page publique).' : '.'));
 
     let hasWeather = false;
@@ -153,7 +159,7 @@
     if (i.link) foot.push('Page publique : ' + i.link);
     foot.push(i.contact ? 'Pour ne plus recevoir ces avis, écrivez à ' + i.contact + '.' : 'Pour ne plus recevoir ces avis, contactez l’administrateur de Régis.');
     const text = [FILE_LABEL + ' — avis du ' + dateTime(i.now instanceof Date ? i.now : new Date()), ...blocks, foot.join('\n')].join('\n\n');
-    return { subject, text, counts: { closing: buckets.closing.length, opening: buckets.opening.length, mode: buckets.mode.length, shown, more: Math.max(0, more) }, hasWeather };
+    return { subject, text, counts: { closing: buckets.closing.length, opening: buckets.opening.length, mode: buckets.mode.length, shut: shut.length, reopened: reopened.length, shown, more: Math.max(0, more) }, hasWeather };
   }
 
   /** A made-up e-mail for the preview of the page when nothing is waiting */

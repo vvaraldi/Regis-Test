@@ -273,6 +273,14 @@ const APP_CONFIG = {
     groomed:     { label: 'Ouvert damé' },
     progressive: { label: 'Ouverture progressive' }
   },
+  // The activities that Régis gère can close TEMPORARILY, all at once, and reopen in one click (js/services/closure-service.js): the kinds of trail each one
+  // covers, the activity (network) it belongs to and how the e-mail notices count what is in it. A copy of the ids and labels is kept in
+  // functions/status-notices.js (tests/specs/closure-service.html compares the two).
+  closureActivities: {
+    alpin: { label: 'Ski alpin',        network: 'ski',  kinds: ['downhill', 'lift'], noun: 'pistes et remontées' },
+    rando: { label: 'Ski de randonnée', network: 'ski',  kinds: ['uphill'],           noun: 'montées' },
+    bike:  { label: 'Vélo',             network: 'bike', kinds: ['bike'],             noun: 'sentiers' }
+  },
   // The INTERNAL technical codes of a lift stop (js/services/lift-service.js), in the order of the buttons; never public. The first one is
   // the normal state. ends: closes the incident. motor: ask which motor. bypass: 'optional' (dérivation or not) | 'always'.
   // timerMinutes: a countdown; again: the choice that restarts it. A new code is one line here.

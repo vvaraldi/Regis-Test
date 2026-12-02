@@ -237,7 +237,7 @@
       ]);
       if (mine !== asked) return;   // a later choice of period is already being read
       tech = a;
-      pub = b.filter(l => l.kind === 'lift' && l.action !== 'ignore');
+      pub = b.filter(l => l.kind === 'lift' && l.action !== 'ignore' && l.closurePhase !== 'under');   // a change under a temporary closure was never public
       el('log-problem').textContent = problems.length ? `Impossible de lire ${problems.join(' et ')} (les règles Firebase à jour sont-elles publiées ?).` : '';
       el('log-problem').hidden = !problems.length;
       fillFilters();

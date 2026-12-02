@@ -169,6 +169,18 @@ const TrailService = (function () {
     return statusWord({ status, kind: line.kind, trailType: trail && trail.trailType });
   }
 
+  /**
+   * The trail as the CREW sees it (Régis gère, Météo > Remontées). While its activity is closed temporarily, the trail document says closed (that
+   * is what the public sees) and keeps the state it will get back in `underlying` { status, openMode, note, closure }. The crew works on that
+   * state: this returns a copy whose status / openMode / note ARE the underlying ones (so every accessor above works on it unchanged), with
+   * `overridden: true` and `publicStatus` (what the public sees). A trail that is not under a closure is returned as it is.
+   */
+  function crewView(trail) {
+    const u = trail && trail.underlying;
+    if (!u || typeof u !== 'object') return trail;
+    return Object.assign({}, trail, { status: u.status, openMode: u.openMode || null, note: u.note || null, overridden: true, publicStatus: trail.status });
+  }
+
   /** The comment left with the last status change of a trail (free text), '' when none */
   function noteOf(trail) {
     return trail && typeof trail.note === 'string' ? trail.note.trim() : '';
@@ -223,6 +235,6 @@ const TrailService = (function () {
     return `${prefix}_${Math.max(0, ...used) + 1}`;
   }
 
-  return { kindOf, kindLabel, scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
+  return { kindOf, kindLabel, scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, crewView, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
 })();
 window.TrailService = TrailService;

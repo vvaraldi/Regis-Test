@@ -22,7 +22,8 @@ const MountainAt = (() => {
   'use strict';
   const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : (t && typeof t.toDate === 'function') ? t.toDate().getTime() : (t instanceof Date ? t.getTime() : (typeof t === 'number' ? t : null));
 
-  const relevant = lines => (lines || []).filter(l => l && (l.action === 'status' || l.action === 'detail') && l.trailId && ms(l.at) !== null);
+  // a line with closurePhase 'under' is a change made to the state UNDER a temporary closure: the public never saw it, it does not count here
+  const relevant = lines => (lines || []).filter(l => l && (l.action === 'status' || l.action === 'detail') && l.closurePhase !== 'under' && l.trailId && ms(l.at) !== null);
 
   const clean = (status) => (status === 'open' || status === 'closed') ? status : 'unknown';
   const mode = v => (v === 'groomed' || v === 'progressive') ? v : null;

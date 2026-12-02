@@ -133,7 +133,9 @@
       const d = toDate(l.at);
       const ignore = l.action === 'ignore';
       const change = ignore ? `${pill(l, 'from')} <span class="lg-sub">recommandation ignorée</span>` : `${pill(l, 'from')}<span class="lg-arrow">→</span>${pill(l, 'to')}`;
-      const how = (MODE_WORD[l.mode] || l.mode || '') + (l.mode === 'sector' && l.scope ? ` : ${l.scope}` : '');
+      let how = (MODE_WORD[l.mode] || l.mode || '') + (l.mode === 'sector' && l.scope ? ` : ${l.scope}` : '');
+      // a temporary closure of an activity: its own words ("under" = a change made to the state underneath, which the public never saw)
+      if (l.closure) how = ({ close: 'Fermeture temporaire', open: 'Réouverture (retour à l’état d’avant)', under: 'Sous la fermeture temporaire (non public)' }[l.closurePhase] || 'Fermeture temporaire') + (l.scope && l.closurePhase !== 'under' ? ` : ${l.scope}` : '');
       const reco = l.recommended
         ? `${l.recommended === 'open' ? 'Ouvrir' : 'Fermer'} → <span class="lg-reco--${l.decision === 'ignored' ? 'ignored' : 'accepted'}">${l.decision === 'ignored' ? 'ignorée' : 'acceptée'}</span>`
         : '—';

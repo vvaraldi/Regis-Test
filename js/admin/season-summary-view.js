@@ -139,7 +139,7 @@ const SeasonSummaryView = (function () {
         trails: trailList,
         trailInspections: trailInsp ? trailInsp.filter(i => ids.has(i.trail_id)) : [],
         shelterInspections: shelterInsp ? shelterInsp.filter(i => shelterIds.has(i.shelter_id)) : [],
-        statusLog: mine(log), weather,
+        statusLog: mine(log) && mine(log).filter(l => l.closurePhase !== 'under'), weather,   // a change under a temporary closure was never public
         maintenance: mine(maintenance)
       });
     }
