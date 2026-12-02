@@ -1405,6 +1405,7 @@
   <script src="../js/admin/public-status-admin.js"></script>
   <script src="../js/services/system-health.js"></script>
   <script src="../js/admin/system-health-admin.js"></script>
+  <script src="../js/admin/user-reset.js"></script>
   <!-- QR code drawing for the "Liens et astuces" tab (qrcode-generator 1.4.4, MIT, bundled) -->
   <script src="../js/vendor/qrcode.js"></script>
 
@@ -1835,6 +1836,9 @@
               ${manageable
                 ? `<button class="btn btn-ghost btn-icon btn-icon--sm" onclick="editUser('${user.id}')" title="Modifier">✏️</button>`
                 : `<span title="En dehors de vos activités" style="opacity: 0.4;">🔒</span>`}
+              ${isCurrentUserSystemAdmin && user.id !== currentUserData.uid
+                ? `<button class="btn btn-ghost btn-icon btn-icon--sm" data-reset="${user.id}" onclick="resetPasswordFor('${user.id}')" title="Réinitialiser le mot de passe" aria-label="Réinitialiser le mot de passe de ${escapeHtml(user.name || user.email || '')}">🔑</button>`
+                : ''}
             </div>
           </td>
         </tr>
@@ -2011,6 +2015,13 @@
 
       document.getElementById('user-modal').classList.add('is-active');
       document.body.classList.add('modal-open');
+    }
+
+    // The key button of a row (System Admin only): a temporary password, or the reset e-mail (js/admin/user-reset.js)
+    function resetPasswordFor(userId) {
+      const user = users.find(u => u.id === userId);
+      if (!user || !isCurrentUserSystemAdmin) return;
+      UserReset.open({ id: user.id, name: user.name, email: user.email });
     }
 
     function editUser(userId) {
