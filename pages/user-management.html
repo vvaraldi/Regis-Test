@@ -419,6 +419,9 @@
       <button class="admin-tabs__btn" data-tab="health" id="health-tab-btn" onclick="switchTab('health')" style="display: none;">
         🩺 Santé
       </button>
+      <button class="admin-tabs__btn" data-tab="notices" id="notices-tab-btn" onclick="switchTab('notices')">
+        📧 Avis par courriel
+      </button>
       <button class="admin-tabs__btn" data-tab="station" id="station-tab-btn" onclick="switchTab('station')" style="display: none;">
         🌦️ Station météo
       </button>
@@ -1205,6 +1208,115 @@
         <p class="data-export-section__description" id="station-tab-placeholder">Contenu à venir plus tard.</p>
       </div>
     </div>
+    <!-- TAB: E-MAIL NOTICES (js/admin/notice-admin.js; every administrator): who is told, when, and what the e-mail looks like -->
+    <div class="admin-tab-content" id="notices-tab">
+      <style>
+        #notices-tab .data-table th { text-align: left; font-weight: 600; padding-right: 1rem; }
+        #notices-tab .data-table td { text-align: left; }
+        #notices-tab .nt-people td, #notices-tab .nt-people th { vertical-align: middle; padding-right: 1.25rem; }
+        #notices-tab .nt-preview { white-space: pre-wrap; word-break: break-word; background: var(--theme-surface-alt, #f3f4f6); border: 1px solid var(--theme-border, #e5e7eb); border-radius: 8px; padding: 0.9rem 1rem; font-family: inherit; font-size: 0.92rem; max-width: 46rem; }
+        #notices-tab .nt-check { display: flex; align-items: center; gap: 0.5rem; }
+      </style>
+      <div class="data-export-section">
+        <div class="data-export-section__header">
+          <span>📧</span>
+          <h3>Avis par courriel : ouvertures, fermetures et météo</h3>
+        </div>
+        <p class="data-export-section__description">
+          Les personnes de la liste ci-dessous reçoivent <strong>un seul courriel groupé</strong> quand des pistes, remontées, sous-bois ou parcs à neige
+          ouvrent ou ferment, et quand un nouveau relevé météo (saisi à la main) est enregistré. Les changements s'accumulent pendant le délai choisi,
+          puis partent ensemble : une piste ouverte puis refermée dans ce délai n'est pas mentionnée. Seule l'activité de la saison est suivie.
+          Les codes techniques des remontées ne déclenchent jamais de courriel.
+        </p>
+        <div class="export-form-row" style="align-items: center;">
+          <span class="badge badge-warning" id="nt-state">…</span>
+          <button type="button" class="btn btn-secondary" id="nt-toggle-btn">▶ Mettre en marche</button>
+        </div>
+        <p id="nt-pause-note" class="export-status" hidden style="display:block;">⏸ En pause : rien n'est collecté ni envoyé. Ce qui attendait est jeté : à la reprise, aucun ancien changement n'est envoyé.</p>
+        <p id="nt-error" class="alert alert-danger" hidden></p>
+        <table class="data-table" style="max-width: 680px; margin-top: 1rem;">
+          <tbody>
+            <tr><th scope="row">Dernier envoi</th><td id="nt-last">…</td></tr>
+            <tr><th scope="row">En attente</th><td id="nt-pending">…</td></tr>
+            <tr><th scope="row">Prochain envoi</th><td id="nt-next">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="data-export-section">
+        <div class="data-export-section__header">
+          <span>🕒</span>
+          <h3>Délai et heures silencieuses (heure de l'Est)</h3>
+        </div>
+        <form id="nt-form" novalidate>
+          <div class="export-form-row">
+            <div class="form-group">
+              <label class="form-label" for="nt-wait">Attendre (minutes) avant d'envoyer</label>
+              <input type="number" class="form-input" id="nt-wait" min="1" max="10" step="1" value="2" style="width: 6rem;">
+            </div>
+            <div class="form-group">
+              <label class="nt-check" for="nt-quiet-on"><input type="checkbox" id="nt-quiet-on"> Pas de courriel entre</label>
+              <div style="display:flex; gap:0.5rem; align-items:center;">
+                <input type="time" class="form-input" id="nt-quiet-from" value="22:00" style="width: auto;" aria-label="Début des heures silencieuses">
+                <span>et</span>
+                <input type="time" class="form-input" id="nt-quiet-to" value="06:00" style="width: auto;" aria-label="Fin des heures silencieuses">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="nt-save-btn">💾 Enregistrer</button>
+          </div>
+          <p id="nt-form-error" class="alert alert-danger" hidden></p>
+        </form>
+        <p class="form-hint">
+          Le délai va de 1 à 10 minutes à partir du premier changement : le courriel part entre ce délai et une minute de plus.
+          Pendant les heures silencieuses, les changements sont gardés et envoyés d'un coup à la fin de la période (une nuit peut croiser minuit, par exemple 22:00 à 06:00).
+          Les réglages s'appliquent dès la minute suivante, sans rien redéployer.
+        </p>
+      </div>
+
+      <div class="data-export-section">
+        <div class="data-export-section__header">
+          <span>👥</span>
+          <h3>Personnes de la liste</h3>
+        </div>
+        <p class="form-hint" id="nt-people-hint">…</p>
+        <table class="data-table nt-people" style="max-width: 760px;">
+          <thead><tr><th scope="col">Nom</th><th scope="col">Courriel</th><th scope="col">Reçoit les avis</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+          <tbody id="nt-people-tbody"></tbody>
+        </table>
+        <form id="nt-add-form" novalidate style="margin-top: 1rem;">
+          <div class="export-form-row">
+            <div class="form-group">
+              <label class="form-label" for="nt-add-name">Nom</label>
+              <input type="text" class="form-input" id="nt-add-name" maxlength="80" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="nt-add-email">Courriel</label>
+              <input type="email" class="form-input" id="nt-add-email" maxlength="254" autocomplete="off">
+            </div>
+            <button type="submit" class="btn btn-primary" id="nt-add-btn">➕ Ajouter</button>
+          </div>
+          <label class="nt-check" for="nt-add-consent" style="margin-top: 0.5rem;"><input type="checkbox" id="nt-add-consent"> Cette personne a accepté de recevoir ces avis (consentement)</label>
+          <p id="nt-add-error" class="alert alert-danger" hidden></p>
+        </form>
+        <p class="form-hint">
+          Ces personnes n'ont pas besoin d'un compte Régis. Tous les courriels sont envoyés <strong>dans un seul message</strong> : chaque personne voit l'adresse des autres.
+          Chaque courriel indique comment quitter la liste : il suffit de la retirer ici.
+        </p>
+      </div>
+
+      <div class="data-export-section">
+        <div class="data-export-section__header">
+          <span>👁️</span>
+          <h3>Aperçu du courriel</h3>
+        </div>
+        <div class="export-form-row" style="align-items: center;">
+          <button type="button" class="btn btn-secondary" id="nt-preview-btn">Voir le courriel</button>
+          <span class="form-hint" id="nt-preview-kind"></span>
+        </div>
+        <p><strong id="nt-preview-subject"></strong></p>
+        <pre class="nt-preview" id="nt-preview" hidden></pre>
+      </div>
+    </div>
     <!-- TAB: SEASON SUMMARY (js/admin/season-summary-view.js; administrators and system administrators) -->
     <div class="admin-tab-content" id="summary-tab">
       <div id="summary-root"></div>
@@ -1405,6 +1517,8 @@
   <script src="../js/admin/public-status-admin.js"></script>
   <script src="../js/services/system-health.js"></script>
   <script src="../js/admin/system-health-admin.js"></script>
+  <script src="../js/services/notice-text.js"></script>
+  <script src="../js/admin/notice-admin.js"></script>
   <script src="../js/admin/user-reset.js"></script>
   <!-- QR code drawing for the "Liens et astuces" tab (qrcode-generator 1.4.4, MIT, bundled) -->
   <script src="../js/vendor/qrcode.js"></script>
@@ -2919,6 +3033,7 @@ Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,fa
             PublicStatusAdmin.init(currentUser.uid);
             SystemHealthAdmin.init();
           }
+          NoticeAdmin.init(currentUser.uid);   // the e-mail notices (every administrator)
           // Volunteers (bike network only): shown to a system admin or an admin who works in bike
           const bikeAdmin = isCurrentUserSystemAdmin || myNetworks().includes('bike');
           if (bikeAdmin) {
