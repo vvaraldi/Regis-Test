@@ -1852,7 +1852,9 @@
       return field > 0 ? field : (stored > 0 ? stored : 90);
     }
     const seenDate = user => user.lastSeenAt ? (user.lastSeenAt.toDate ? user.lastSeenAt.toDate() : new Date(user.lastSeenAt)) : null;
-    const daysSinceSeen = user => { const d = seenDate(user); return d && !isNaN(d) ? Math.floor((Date.now() - d.getTime()) / 86400000) : null; };
+    // CALENDAR days (local dates), not periods of 24 hours: a connection yesterday evening is "hier", never "aujourd'hui" (a clock slightly ahead counts as today)
+    const daysSinceSeen = user => { const d = seenDate(user); if (!d || isNaN(d)) return null; const now = new Date(); return Math.max(0, Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000)); };
+    const seenAgo = user => { const n = daysSinceSeen(user); return n === 0 ? 'aujourd’hui' : n === 1 ? 'hier' : 'il y a ' + n + ' j'; };
     const isStale = user => user.status === 'active' && daysSinceSeen(user) !== null && daysSinceSeen(user) > staleDays();
 
     function filterAndRenderUsers(keepPage) {
@@ -1944,7 +1946,7 @@
               ${user.status === 'active' ? 'Actif' : 'Inactif'}
             </span>
           </td>
-          <td data-label="Dernière connexion" title="${seenDate(user) ? '' : 'Pas encore suivie : la date apparaît à la prochaine connexion de la personne'}">${seenDate(user) ? `${seenDate(user).toLocaleDateString('fr-CA')} <span class="user-seen__ago">(${daysSinceSeen(user) === 0 ? 'aujourd’hui' : 'il y a ' + daysSinceSeen(user) + ' j'})</span>` : '-'}</td>
+          <td data-label="Dernière connexion" title="${seenDate(user) ? '' : 'Pas encore suivie : la date apparaît à la prochaine connexion de la personne'}">${seenDate(user) ? `${seenDate(user).toLocaleDateString('fr-CA')} <span class="user-seen__ago">(${seenAgo(user)})</span>` : '-'}</td>
           <td class="table-cell--actions" data-label="Actions">
             <div class="user-table__actions">
               ${manageable

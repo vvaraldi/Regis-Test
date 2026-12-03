@@ -270,7 +270,9 @@
     const day = d => d ? d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : '';
     const agoText = d => {
       if (!d) return '';
-      const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+      // calendar days (local dates), not periods of 24 hours: an inspection of yesterday evening is "hier", not "aujourd'hui"
+      const now = new Date();
+      const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
       return days <= 0 ? "aujourd'hui" : days === 1 ? 'hier' : `il y a ${days} j`;
     };
 
