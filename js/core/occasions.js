@@ -37,7 +37,7 @@ const Occasions = (function () {
     { id: 'saint-valentin', name: 'Saint-Valentin',           from: [2, 14],  to: [2, 14],  colors: ['#c2185b', '#8e1043', '#7a0f38'], icons: ['💝', '💝'], effect: 'icons', fall: ['💗', '💝', '❤️'],
       text: 'Bonne Saint-Valentin à toute l’équipe' },
     { id: 'ski-ta-vie',    name: 'Ski Ta Vie 2027',           year: 2027, from: [3, 10], to: [3, 13], colors: ['#0e6ba8', '#08416b', '#0e6ba8'], icons: ['⛷️', '🎿'], effect: 'image', fallImage: 'assets/icons/Logo SkiTaVie.webp',
-      text: 'Ski Ta Vie : du 10 au 13 mars 2027 au Mont Orford !' },
+      text: 'Ski Ta Vie : les 12 et 13 mars 2027 au Mont Orford !' },
     { id: 'paques',        name: 'Pâques',                    easter: { before: 2, after: 1 }, colors: ['#8e5fb5', '#6f4594', '#4f8a5b'], icons: ['🐣', '🌷'], effect: 'icons', fall: ['🥚', '🐣', '🌷'],
       text: 'Joyeuses Pâques à toute l’équipe' },
     { id: 'fete-nationale', name: 'Fête nationale du Québec', from: [6, 24],  to: [6, 24],  colors: ['#0a4a99', '#073670', '#073670'], icons: ['⚜️', '⚜️'], effect: 'icons', fall: ['⚜️'],
