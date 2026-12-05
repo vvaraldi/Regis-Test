@@ -156,7 +156,12 @@
       : total ? FILE_LABEL + ' – Changements d’état (' + total + ')'
       : FILE_LABEL + ' – Relevé météo';
     const foot = [];
-    if (i.link) foot.push('Page publique : ' + i.link);
+    if (i.link) {
+      foot.push('Page publique : ' + i.link);
+      // the two map-only pages sit beside the public list page: same folder, same site
+      const beside = page => /public-list\.html/.test(i.link) ? i.link.replace('public-list.html', page) : '';
+      if (beside('public-downhill.html')) foot.push('Descentes, carte seule : ' + beside('public-downhill.html'), 'Montées, carte seule : ' + beside('public-uphill.html'));
+    }
     foot.push(i.contact ? 'Pour ne plus recevoir ces avis, écrivez à ' + i.contact + '.' : 'Pour ne plus recevoir ces avis, contactez l’administrateur de Régis.');
     const text = [FILE_LABEL + ' — avis du ' + dateTime(i.now instanceof Date ? i.now : new Date()), ...blocks, foot.join('\n')].join('\n\n');
     return { subject, text, counts: { closing: buckets.closing.length, opening: buckets.opening.length, mode: buckets.mode.length, shut: shut.length, reopened: reopened.length, shown, more: Math.max(0, more) }, hasWeather };
