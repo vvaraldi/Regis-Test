@@ -86,3 +86,85 @@
 @media (prefers-reduced-motion: reduce) {
   .occasion-fx { display: none; }
 }
+
+/* Nouvel An: the greeting sign in the middle of the portal (about 9 s: fades in, stays, fades out; a click closes it) */
+.occasion-sign {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  max-width: 92vw;
+  padding: 1rem 1.6rem;
+  border-radius: 18px;
+  border: 2px solid #d4af37;
+  background: linear-gradient(135deg, #1c2a5c 0%, #10193d 100%);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 30px rgba(212, 175, 55, 0.35);
+  cursor: pointer;
+  text-align: center;
+  animation: occasion-sign-life 9s ease-in-out forwards;
+}
+
+.occasion-sign__text {
+  font-family: var(--font-brand, Georgia, serif);
+  font-size: clamp(1.6rem, 6vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fff3b0 0%, #d4af37 60%, #a67c00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+
+.occasion-sign__icon {
+  font-size: clamp(1.6rem, 6vw, 2.6rem);
+  line-height: 1;
+}
+
+@keyframes occasion-sign-life {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+  8%   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  90%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.03); }
+}
+
+/* Nouvel An: fireworks (a ring of sparks flying out of a point, in the upper part of the screen) */
+.occasion-fw-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 41;
+}
+
+.occasion-fw {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.occasion-fw i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  animation: occasion-fw-spark 1.5s ease-out forwards;
+}
+
+@keyframes occasion-fw-spark {
+  0%   { transform: translate(0, 0) scale(1); opacity: 1; }
+  70%  { opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 30px)) scale(0.3); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .occasion-fw-layer { display: none; }
+  .occasion-sign { animation: none; }
+}
