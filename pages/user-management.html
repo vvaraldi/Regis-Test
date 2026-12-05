@@ -180,6 +180,10 @@
     /* Liens et astuces tab */
     .links-card { margin-bottom: var(--space-md); }
     .links-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    /* public links: tight, one line of text then its address, little space between the lines */
+    .links-card .links-intro { margin-bottom: 0.35rem; }
+    .links-card .links-desc { margin: 0.5rem 0 0.15rem; }
+    .links-card .links-row .btn { padding-top: 0.15rem; padding-bottom: 0.15rem; }
     .links-url { font-family: monospace; font-size: 0.9375rem; word-break: break-all; color: var(--theme-accent); }
     .links-qr { display: flex; align-items: flex-start; gap: var(--space-lg); flex-wrap: wrap; }
     .links-qr__image { width: 220px; height: 220px; background: #fff; border: 1px solid var(--theme-border); border-radius: var(--radius-md); padding: 0.5rem; }
@@ -480,7 +484,7 @@
             </div>
             <select class="form-select form-select--sm" id="filter-status" aria-label="Filtrer par statut" style="width: auto;">
               <option value="">Tous les statuts</option>
-              <option value="active">Actifs</option>
+              <option value="active" selected>Actifs</option>
               <option value="inactive">Inactifs</option>
               <option value="stale">⏳ Sans connexion récente</option>
             </select>
@@ -1334,28 +1338,59 @@
           <span>🗺️</span>
           <h3>Statut public des sentiers</h3>
         </div>
-        <p class="data-export-section__description">
+        <p class="data-export-section__description links-intro">
           Quatre pages publiques, sans connexion. À partager ou à copier dans un navigateur.
         </p>
-        <p class="data-export-section__description"><strong>La liste par secteur</strong> (sans carte) : toutes les pistes, montées et remontées, avec la météo en bas. C'est celle du portail.</p>
+        <p class="data-export-section__description links-desc"><strong>La liste par secteur</strong> (sans carte) : toutes les pistes, montées et remontées, avec la météo en bas. C'est celle du portail.</p>
         <div class="links-row">
           <a class="links-url" id="link-public-list" target="_blank" rel="noopener"></a>
           <button class="btn btn-secondary btn-sm" type="button" data-copy="link-public-list">📋 Copier</button>
         </div>
-        <p class="data-export-section__description" style="margin-top: 1rem;"><strong>La carte</strong> des sentiers, avec la météo.</p>
+        <p class="data-export-section__description links-desc"><strong>La carte</strong> des sentiers, avec la météo.</p>
         <div class="links-row">
           <a class="links-url" id="link-public-status" target="_blank" rel="noopener"></a>
           <button class="btn btn-secondary btn-sm" type="button" data-copy="link-public-status">📋 Copier</button>
         </div>
-        <p class="data-export-section__description" style="margin-top: 1rem;"><strong>Descentes, carte seule</strong> (ski) : sans bandeau ni liens, avec les chiffres et la météo. Pour un écran ou un autre site.</p>
+        <p class="data-export-section__description links-desc"><strong>Descentes, carte seule</strong> (ski) : sans bandeau ni liens, avec les chiffres et la météo. Pour un écran ou un autre site.</p>
         <div class="links-row">
           <a class="links-url" id="link-public-downhill" target="_blank" rel="noopener"></a>
           <button class="btn btn-secondary btn-sm" type="button" data-copy="link-public-downhill">📋 Copier</button>
         </div>
-        <p class="data-export-section__description" style="margin-top: 1rem;"><strong>Montées, carte seule</strong> (ski) : même présentation.</p>
+        <p class="data-export-section__description links-desc"><strong>Montées, carte seule</strong> (ski) : même présentation.</p>
         <div class="links-row">
           <a class="links-url" id="link-public-uphill" target="_blank" rel="noopener"></a>
           <button class="btn btn-secondary btn-sm" type="button" data-copy="link-public-uphill">📋 Copier</button>
+        </div>
+      </div>
+
+      <div class="data-export-section links-card" id="links-qrsheet-card" hidden>
+        <div class="data-export-section__header">
+          <span>🔳</span>
+          <h3>Codes QR des sentiers</h3>
+        </div>
+        <p class="data-export-section__description">
+          Une carte avec un code QR par sentier, à imprimer et à afficher : le scanner ouvre le rapport d'inspection du sentier, déjà choisi.
+        </p>
+        <a class="btn btn-secondary btn-sm" href="qr-sheet.html">🔳 Ouvrir la planche à imprimer</a>
+      </div>
+
+      <div class="data-export-section links-card" id="links-lifts-card" hidden>
+        <div class="data-export-section__header">
+          <span>🚠</span>
+          <h3>Code QR des remontées</h3>
+        </div>
+        <p class="data-export-section__description">
+          Page Remontées (état des remontées). Imprimez le code QR pour l'afficher à quelques endroits : un scan l'ouvre directement (connexion à Regis requise).
+        </p>
+        <div class="links-qr">
+          <div class="links-qr__image" id="links-lifts-qr" aria-label="Code QR de la page Remontées"></div>
+          <div class="links-qr__side">
+            <div class="links-row">
+              <a class="links-url" id="link-lifts" target="_blank" rel="noopener"></a>
+              <button class="btn btn-secondary btn-sm" type="button" data-copy="link-lifts">📋 Copier</button>
+            </div>
+            <a class="btn btn-secondary btn-sm" id="links-lifts-qr-download" download="qrcode-remontees.svg" hidden>⬇️ Télécharger le code QR</a>
+          </div>
         </div>
       </div>
 
@@ -1377,17 +1412,6 @@
             <a class="btn btn-secondary btn-sm" id="links-volunteer-qr-download" download="qrcode-inscription-benevoles.svg" hidden>⬇️ Télécharger le code QR</a>
           </div>
         </div>
-      </div>
-
-      <div class="data-export-section links-card" id="links-qrsheet-card" hidden>
-        <div class="data-export-section__header">
-          <span>🔳</span>
-          <h3>Codes QR des sentiers</h3>
-        </div>
-        <p class="data-export-section__description">
-          Une carte avec un code QR par sentier, à imprimer et à afficher : le scanner ouvre le rapport d'inspection du sentier, déjà choisi.
-        </p>
-        <a class="btn btn-secondary btn-sm" href="qr-sheet.html">🔳 Ouvrir la planche à imprimer</a>
       </div>
     </div>
   </main>
@@ -1592,7 +1616,24 @@
       return new URL(file, window.location.href).href;
     }
 
-    function setupLinksTab(showVolunteers) {
+    // Draw the QR code of `link` into the element `holderId`, and offer it as a download on `downloadId`
+    function drawLinkQr(link, holderId, downloadId) {
+      const holder = document.getElementById(holderId);
+      if (typeof qrcode === 'function') {
+        const qr = qrcode(0, 'M');
+        qr.addData(link);
+        qr.make();
+        const svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+        holder.innerHTML = svg;
+        const download = document.getElementById(downloadId);
+        download.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        download.hidden = false;
+      } else {
+        holder.textContent = 'Code QR indisponible (bibliothèque non chargée).';
+      }
+    }
+
+    function setupLinksTab(showVolunteers, showLifts) {
       const status = document.getElementById('link-public-status');
       status.href = status.textContent = pageLink('public-status.html');
       const list = document.getElementById('link-public-list');
@@ -1605,19 +1646,16 @@
         const link = pageLink('maintenance-volunteer-register.html');
         const volunteer = document.getElementById('link-volunteer');
         volunteer.href = volunteer.textContent = link;
-        const holder = document.getElementById('links-volunteer-qr');
-        if (typeof qrcode === 'function') {
-          const qr = qrcode(0, 'M');
-          qr.addData(link);
-          qr.make();
-          const svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-          holder.innerHTML = svg;
-          const download = document.getElementById('links-volunteer-qr-download');
-          download.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-          download.hidden = false;
-        } else {
-          holder.textContent = 'Code QR indisponible (bibliothèque non chargée).';
-        }
+        drawLinkQr(link, 'links-volunteer-qr', 'links-volunteer-qr-download');
+      }
+
+      // Remontées (ski): the lifts page, to print and scan
+      document.getElementById('links-lifts-card').hidden = !showLifts;
+      if (showLifts) {
+        const lifts = pageLink('meteo-lifts.html');
+        const a = document.getElementById('link-lifts');
+        a.href = a.textContent = lifts;
+        drawLinkQr(lifts, 'links-lifts-qr', 'links-lifts-qr-download');
       }
 
       document.querySelectorAll('[data-copy]').forEach(btn => {
@@ -3061,7 +3099,7 @@ Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,fa
             document.getElementById('volunteers-tab-btn').style.display = '';
             loadVolunteersTab();
           }
-          setupLinksTab(bikeAdmin);
+          setupLinksTab(bikeAdmin, isCurrentUserSystemAdmin || myNetworks().includes('ski'));
           document.getElementById('volunteers-select-all').addEventListener('change', (e) => toggleAllVolunteers(e.target.checked));
           document.getElementById('delete-selected-volunteers-btn').addEventListener('click', deleteSelectedVolunteers);
           document.getElementById('delete-all-volunteers-btn').addEventListener('click', deleteAllVolunteers);
