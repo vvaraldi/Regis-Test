@@ -11,6 +11,7 @@
  *   easter       { before, after }: days around Easter Sunday (2 = Good Friday, 1 = Easter Monday)
  *   colors       [header from, header to, banner background] - white text sits on all three
  *   effect       'snow' | 'confetti' | 'icons' | null - what falls on the portal (icons: the characters of `fall`)
+ *   mix          optional, with 'snow': characters that fall in the middle of the flakes, one piece out of 7, taken in turn (Noël: Santa Claus, reindeer, gifts, tree)
  *
  * Preview before the day (stays for the browser tab): add ?occasion=noel to any page address,
  * ?occasion=off to switch it off again. The ids are the ones below.
@@ -25,7 +26,7 @@ const Occasions = (function () {
   'use strict';
 
   const LIST = [
-    { id: 'noel',          name: 'Noël',                      from: [12, 24], to: [12, 26], colors: ['#b3202a', '#8c1720', '#1f6b3a'], icons: ['🎄', '🎁'], effect: 'snow',
+    { id: 'noel',          name: 'Noël',                      from: [12, 24], to: [12, 26], colors: ['#b3202a', '#8c1720', '#1f6b3a'], icons: ['🎄', '🎁'], effect: 'snow', mix: ['🎅', '🦌', '🎁', '🎅', '🎄', '🎁'],
       text: 'Joyeux Noël de la part de toute l’équipe d’Orford' },
     { id: 'nouvel-an',     name: 'Nouvel An',                 from: [12, 31], to: [1, 1],   colors: ['#1c2a5c', '#10193d', '#8a6d12'], icons: ['🎆', '🥂'], effect: 'confetti',
       text: 'Bonne année ! Tous nos vœux à toute l’équipe' },
@@ -127,13 +128,17 @@ const Occasions = (function () {
     for (let i = 0; i < n; i++) {
       const s = document.createElement('span');
       s.className = 'occasion-fx__piece occasion-fx__piece--' + o.effect;
-      const size = o.effect === 'snow' ? 10 + Math.random() * 14 : o.effect === 'icons' ? 16 + Math.random() * 12 : 6 + Math.random() * 6;
+      // with a `mix` (Noël): one piece out of 7 is a character (Santa Claus) falling among the flakes, a bit bigger than a flake; the first piece stays a flake
+      const mixed = o.effect === 'snow' && o.mix && o.mix.length && i % 7 === 3;
+      if (mixed) s.className = 'occasion-fx__piece occasion-fx__piece--icons occasion-fx__piece--mix';
+      const size = mixed ? 24 + Math.random() * 12 : o.effect === 'snow' ? 10 + Math.random() * 14 : o.effect === 'icons' ? 16 + Math.random() * 12 : 6 + Math.random() * 6;
       s.style.left = (Math.random() * 100).toFixed(1) + '%';
       s.style.fontSize = size.toFixed(0) + 'px';
       s.style.animationDuration = (9 + Math.random() * 9).toFixed(1) + 's';
       s.style.animationDelay = '-' + (Math.random() * 18).toFixed(1) + 's';
       s.style.setProperty('--drift', ((Math.random() - 0.5) * 120).toFixed(0) + 'px');
-      if (o.effect === 'snow') s.textContent = '❄';
+      if (mixed) s.textContent = o.mix[Math.floor(i / 7) % o.mix.length];
+      else if (o.effect === 'snow') s.textContent = '❄';
       else if (o.effect === 'icons') s.textContent = o.fall[i % o.fall.length];
       else { s.style.width = size.toFixed(0) + 'px'; s.style.height = (size * 1.6).toFixed(0) + 'px'; s.style.background = confetti[i % confetti.length]; }
       box.appendChild(s);
