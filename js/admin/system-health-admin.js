@@ -21,8 +21,27 @@ const SystemHealthAdmin = (() => {
       ${Number.isFinite(c.bar) ? `<div class="sh-bar" role="img" aria-label="${c.bar} % utilisé"><i style="width:${c.bar}%"></i></div>` : ''}
       ${c.lines.map(l => `<div class="sh-card__line">${esc(l)}</div>`).join('')}
       ${c.link ? `<a class="sh-card__link" href="${esc(c.link.href)}" target="_blank" rel="noopener">${esc(c.link.text)}</a>` : ''}
+      ${c.resettable ? `<button type="button" class="btn btn-secondary btn-sm sh-card__reset" data-reset="${esc(c.id)}">♻️ Remettre à zéro</button>` : ''}
     </div>`).join('');
+    document.querySelectorAll('#sh-cards [data-reset]').forEach(b => b.addEventListener('click', () => resetCard(b.dataset.reset, b)));
     el('sh-when').textContent = 'Vérifié à ' + at.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  /** "Remettre à zéro" on the e-mail card: deletes the history the functions keep (system_status/mail), after a confirmation; the next e-mail starts a new one */
+  async function resetCard(id, button) {
+    if (id !== 'mail') return;
+    if (!window.confirm('Effacer l’historique des courriels (envoyés et échecs des 30 derniers jours) ?\n\nÀ faire une fois le problème réglé : la carte repart à zéro et se remplit au prochain courriel. Les courriels eux-mêmes ne sont pas touchés.')) return;
+    button.disabled = true;
+    try {
+      await db.collection('system_status').doc('mail').delete();
+    } catch (e) {
+      console.error('Santé (remise à zéro):', e);
+      window.alert('La remise à zéro n’a pas pu se faire : ' + (e.message || e) + '\n\nSi le message parle d’autorisation, publiez les règles de sécurité à jour (assets/Rules for Firebase.txt).');
+      button.disabled = false;
+      return;
+    }
+    busy = false;
+    load();
   }
 
   async function load() {

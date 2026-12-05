@@ -83,9 +83,11 @@ const SystemHealth = (() => {
     const lastFail = failed[failed.length - 1];
     const lines = [`${plural(sent, 'envoyé')} et ${plural(failed.length, 'échec')} sur 30 jours`, lastFail ? `Dernier échec le ${when(lastFail.at)} : ${lastFail.error || 'raison inconnue'}` : ''];
     const tail = events.slice(-MAIL_BAD_IN_A_ROW);
-    if (tail.length === MAIL_BAD_IN_A_ROW && tail.every(e => !e.ok)) return card('mail', title, 'bad', 'Les courriels ne partent plus', lines);
-    if (recent.length) return card('mail', title, 'warn', `${plural(recent.length, 'échec')} en 7 jours`, lines);
-    return card('mail', title, 'ok', `Dernier envoi ${ago(events[events.length - 1].at, now)}`, lines);
+    // `resettable`: the System Admin can clear this history (a problem that is fixed keeps the card orange for 7 days otherwise)
+    const resettable = c => Object.assign(c, { resettable: true });
+    if (tail.length === MAIL_BAD_IN_A_ROW && tail.every(e => !e.ok)) return resettable(card('mail', title, 'bad', 'Les courriels ne partent plus', lines));
+    if (recent.length) return resettable(card('mail', title, 'warn', `${plural(recent.length, 'échec')} en 7 jours`, lines));
+    return resettable(card('mail', title, 'ok', `Dernier envoi ${ago(events[events.length - 1].at, now)}`, lines));
   }
 
   function weatherCard(record, skiSeason, now) {
