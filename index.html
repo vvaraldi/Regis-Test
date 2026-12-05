@@ -188,7 +188,8 @@
         icon: '🗺️',
         description: 'Consultez l\'état actuel des pistes, montées et remontées de la saison, par secteur, avec la météo - page publique.',
         url: 'pages/public-list.html',
-        permission: null, // Public
+        permission: 'allowStatus', // the page itself stays public; this only shows or hides the tile of a signed-in user
+        permissionDefault: true,   // on unless an administrator switched it off for that person (Administration > Utilisateurs)
         actionText: 'Voir le statut',
         isPublic: true
       }

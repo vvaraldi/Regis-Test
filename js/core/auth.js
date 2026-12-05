@@ -201,7 +201,7 @@ function updateUIForUser(userData) {
   // Update user role badge
   const userRoleElements = document.querySelectorAll('[data-user-role]');
   userRoleElements.forEach(el => {
-    let roleLabel = 'Inspecteur';
+    let roleLabel = 'User';   // only the label: the stored role stays 'inspector'
     let badgeClass = 'badge-inspector';
     if (userData.role === 'system_admin') {
       roleLabel = 'System Admin';

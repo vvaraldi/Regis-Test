@@ -72,6 +72,11 @@
       border-color: #7c3aed;
     }
 
+    .access-badge--clickable.is-active.access-badge--status {
+      background: rgba(37, 99, 235, 0.15);
+      border-color: #2563eb;
+    }
+
     .access-badge--clickable.is-active.access-badge--meteo {
       background: rgba(202, 138, 4, 0.15);
       border-color: #ca8a04;
@@ -496,6 +501,7 @@
               <option value="allowMeteo">🌦️ Météo</option>
                     <option value="allowRegis">🏔️ Régis gère</option>
                     <option value="allowJobs">🛠️ Jobs</option>
+              <option value="allowStatus">🗺️ Statut des sentiers</option>
             </select>
             <div class="page-size-select">
               <label for="users-page-size">Afficher:</label>
@@ -559,7 +565,7 @@
           <strong>name, email, password</strong>. Colonnes optionnelles :
           <strong>role</strong> (<code>inspector</code> par défaut, ou <code>admin</code>),
           <strong>phone</strong>,
-          <strong>allowInspection</strong> (vrai par défaut),
+          <strong>allowInspection</strong> et <strong>allowStatus</strong> (la tuile « Statut des sentiers » du portail) (vrais par défaut),
           <strong>allowInfraction</strong>, <strong>allowSignalisation</strong>, <strong>allowMaintenance</strong>, <strong>allowMeteo</strong>, <strong>allowRegis</strong>, <strong>allowJobs</strong> (faux par défaut ; valeurs <code>true</code> ou <code>false</code>),
           <strong>networks</strong> : activités séparées par « | », par exemple <code>ski|bike</code> (sans cette colonne, l'utilisateur reçoit l'activité par défaut : ski).
           Les utilisateurs importés sont créés actifs.
@@ -1417,7 +1423,7 @@
             <div class="form-group">
               <label class="form-label form-label--required" for="user-role">Rôle</label>
               <select class="form-select" id="user-role" required>
-                <option value="inspector">Inspecteur</option>
+                <option value="inspector">User</option>
                 <option value="admin">Administrateur</option>
                 <option value="system_admin" id="role-system-admin-option" style="display: none;">System Admin</option>
               </select>
@@ -1467,6 +1473,10 @@
             <div class="form-check">
               <input type="checkbox" class="form-check-input" id="access-jobs">
               <label class="form-check-label" for="access-jobs">🛠️ Jobs</label>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" id="access-status" checked>
+              <label class="form-check-label" for="access-status">🗺️ Statut des sentiers (tuile du portail)</label>
             </div>
           </div>
 
@@ -1874,7 +1884,7 @@
           user.email?.toLowerCase().includes(search);
         const matchesStatus = !statusFilter || (statusFilter === 'stale' ? isStale(user) : user.status === statusFilter);
         const matchesNetwork = !networkFilter || networksOf(user).includes(networkFilter);
-        const matchesApp = !appFilter || user[appFilter] === true;
+        const matchesApp = !appFilter || (appFilter === 'allowStatus' ? user.allowStatus !== false : user[appFilter] === true);   // Statut des sentiers is on unless switched off
         return matchesSearch && matchesStatus && matchesNetwork && matchesApp;
       });
       renderUsers();
@@ -1903,7 +1913,7 @@
 
       tbody.innerHTML = pageUsers.map(user => {
         let roleBadgeClass = 'badge-inspector';
-        let roleLabel = 'Inspecteur';
+        let roleLabel = 'User';   // the stored role stays 'inspector': only the label changes
         if (user.role === 'system_admin') {
           roleBadgeClass = 'badge-system-admin';
           roleLabel = 'System Admin';
@@ -1938,6 +1948,7 @@
               ${appBadge(user, manageable, 'allowMeteo', 'meteo', '🌦️', 'Météo')}
           ${appBadge(user, manageable, 'allowRegis', 'regis', '🏔️', 'Régis gère')}
               ${appBadge(user, manageable, 'allowJobs', 'jobs', '🛠️', 'Jobs')}
+              ${appBadge(user, manageable, 'allowStatus', 'status', '🗺️', 'Statut des sentiers', true)}
             </div>
           </td>
           <td data-label="Statut">
@@ -2001,8 +2012,9 @@
     }
 
     // App permission badge (inspection / infraction / signalisation / maintenance / meteo)
-    function appBadge(user, manageable, field, cls, icon, label) {
-      const on = user[field] === true;
+    // defaultOn: the flag is ON unless it was explicitly switched off (Statut des sentiers: everybody had the tile before the switch existed)
+    function appBadge(user, manageable, field, cls, icon, label, defaultOn) {
+      const on = defaultOn ? user[field] !== false : user[field] === true;
       const attrs = manageable
         ? `onclick="toggleAccess('${user.id}', '${field}', ${on})" title="${label} - Cliquer pour ${on ? 'désactiver' : 'activer'}"`
         : `title="${label}"`;
@@ -2068,7 +2080,7 @@
         filterAndRenderUsers(true);
         
         const user = users.find(u => u.id === userId);
-        const fieldNames = { allowInspection: 'Inspection', allowInfraction: 'Infraction', allowSignalisation: 'Signalisation', allowMaintenance: 'Entretien', allowMeteo: 'Météo', allowRegis: 'Régis gère', allowJobs: 'Jobs' };
+        const fieldNames = { allowInspection: 'Inspection', allowInfraction: 'Infraction', allowSignalisation: 'Signalisation', allowMaintenance: 'Entretien', allowMeteo: 'Météo', allowRegis: 'Régis gère', allowJobs: 'Jobs', allowStatus: 'Statut des sentiers' };
         showMessage(`${fieldNames[field]} ${newValue ? 'activé' : 'désactivé'} pour ${user?.name || 'utilisateur'}.`, 'success');
       } catch (error) {
         console.error('Error toggling access:', error);
@@ -2166,6 +2178,7 @@
       document.getElementById('access-meteo').checked = user.allowMeteo === true;
       document.getElementById('access-regis').checked = user.allowRegis === true;
       document.getElementById('access-jobs').checked = user.allowJobs === true;
+      document.getElementById('access-status').checked = user.allowStatus !== false;   // on unless switched off
       
       document.getElementById('password-group').style.display = 'none';
       document.getElementById('user-password').required = false;
@@ -2223,7 +2236,8 @@
         allowMaintenance: document.getElementById('access-maintenance').checked,
         allowMeteo: document.getElementById('access-meteo').checked,
         allowRegis: document.getElementById('access-regis').checked,
-        allowJobs: document.getElementById('access-jobs').checked
+        allowJobs: document.getElementById('access-jobs').checked,
+        allowStatus: document.getElementById('access-status').checked
       };
 
       if (userData.networks.length === 0) {
@@ -2315,7 +2329,8 @@
           Entretien: u.allowMaintenance === true ? 'Oui' : 'Non',
           Météo: u.allowMeteo === true ? 'Oui' : 'Non',
           'Régis gère': u.allowRegis === true ? 'Oui' : 'Non',
-          Jobs: u.allowJobs === true ? 'Oui' : 'Non'
+          Jobs: u.allowJobs === true ? 'Oui' : 'Non',
+          'Statut des sentiers': u.allowStatus !== false ? 'Oui' : 'Non'
         };
       });
 
@@ -2787,6 +2802,7 @@
         user.allowMeteo = user.allowmeteo === 'true' || user.allowmeteo === '1';
         user.allowRegis = user.allowregis === 'true' || user.allowregis === '1';
         user.allowJobs = user.allowjobs === 'true' || user.allowjobs === '1';
+        user.allowStatus = user.allowstatus !== 'false' && user.allowstatus !== '0';   // missing column = on
 
         // Activities: "ski|bike". A system admin gets all of them; anyone else only gets
         // activities the importing admin holds. Empty column = default activity.
@@ -2844,6 +2860,7 @@
             <span class="access-badge--clickable access-badge--meteo ${user.allowMeteo ? 'is-active' : ''}" style="width:24px;height:24px;font-size:0.875rem;">🌦️</span>
             <span class="access-badge--clickable access-badge--regis ${user.allowRegis ? 'is-active' : ''}" style="width:24px;height:24px;font-size:0.875rem;">🏔️</span>
             <span class="access-badge--clickable access-badge--jobs ${user.allowJobs ? 'is-active' : ''}" style="width:24px;height:24px;font-size:0.875rem;">🛠️</span>
+            <span class="access-badge--clickable access-badge--status ${user.allowStatus ? 'is-active' : ''}" style="width:24px;height:24px;font-size:0.875rem;">🗺️</span>
           </td>
         </tr>
       `}).join('');
@@ -2927,6 +2944,7 @@
             allowMeteo: user.allowMeteo,
             allowRegis: user.allowRegis === true,
             allowJobs: user.allowJobs === true,
+            allowStatus: user.allowStatus !== false,
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
             createdBy: currentUser.uid,
             importedVia: 'bulk_import'
@@ -2995,10 +3013,10 @@
     }
 
     // One column per field of a user profile that an import can set (status is always "active")
-    const CSV_TEMPLATE = `name,email,password,role,phone,allowInspection,allowInfraction,allowSignalisation,allowMaintenance,allowMeteo,allowRegis,allowJobs,networks
-Jean Dupont,jean.dupont@example.com,MotDePasse123,inspector,514-555-1234,true,false,false,false,false,false,false,ski
-Sophie Gagnon,sophie.gagnon@example.com,MotDePasse789,inspector,,true,false,false,true,false,false,false,bike
-Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,false,true,true,true,ski|bike`;
+    const CSV_TEMPLATE = `name,email,password,role,phone,allowInspection,allowInfraction,allowSignalisation,allowMaintenance,allowMeteo,allowRegis,allowJobs,allowStatus,networks
+Jean Dupont,jean.dupont@example.com,MotDePasse123,inspector,514-555-1234,true,false,false,false,false,false,false,true,ski
+Sophie Gagnon,sophie.gagnon@example.com,MotDePasse789,inspector,,true,false,false,true,false,false,false,true,bike
+Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,false,true,true,true,true,ski|bike`;
 
     function downloadCsvTemplate() {
       downloadFile('\uFEFF' + CSV_TEMPLATE, 'modele_import_utilisateurs.csv', 'text/csv;charset=utf-8');
