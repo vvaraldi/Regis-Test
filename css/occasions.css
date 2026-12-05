@@ -87,52 +87,6 @@
   .occasion-fx { display: none; }
 }
 
-/* Nouvel An: the greeting sign in the middle of the portal (about 9 s: fades in, stays, fades out; a click closes it) */
-.occasion-sign {
-  position: fixed;
-  left: 50%;
-  top: 30%;
-  transform: translate(-50%, -50%);
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
-  max-width: 92vw;
-  padding: 1rem 1.6rem;
-  border-radius: 18px;
-  border: 2px solid #d4af37;
-  background: linear-gradient(135deg, #1c2a5c 0%, #10193d 100%);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 30px rgba(212, 175, 55, 0.35);
-  cursor: pointer;
-  text-align: center;
-  animation: occasion-sign-life 9s ease-in-out forwards;
-}
-
-.occasion-sign__text {
-  font-family: var(--font-brand, Georgia, serif);
-  font-size: clamp(1.6rem, 6vw, 3rem);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  background: linear-gradient(180deg, #fff3b0 0%, #d4af37 60%, #a67c00 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
-}
-
-.occasion-sign__icon {
-  font-size: clamp(1.6rem, 6vw, 2.6rem);
-  line-height: 1;
-}
-
-@keyframes occasion-sign-life {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
-  8%   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  90%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.03); }
-}
-
 /* Nouvel An: fireworks (a ring of sparks flying out of a point, in the upper part of the screen) */
 .occasion-fw-layer {
   position: fixed;
@@ -166,5 +120,28 @@
 
 @media (prefers-reduced-motion: reduce) {
   .occasion-fw-layer { display: none; }
-  .occasion-sign { animation: none; }
+}
+
+/* Ski Ta Vie: the picture falls on a small plate of the banner colour (the logo is white: it needs a coloured background to be read on a light page) */
+.occasion-fx__piece--image {
+  box-sizing: border-box;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: var(--occasion-banner, #0e6ba8);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  line-height: 0;
+  opacity: 0.95;
+  animation-name: occasion-fall-picture;
+}
+
+.occasion-fx__piece--image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@keyframes occasion-fall-picture {
+  from { transform: translate3d(0, 0, 0) rotate(calc(var(--tilt, 0deg) * -1)); }
+  50%  { transform: translate3d(calc(var(--drift, 0px) * 0.5), 56vh, 0) rotate(var(--tilt, 0deg)); }
+  to   { transform: translate3d(var(--drift, 0px), 112vh, 0) rotate(calc(var(--tilt, 0deg) * -1)); }
 }
