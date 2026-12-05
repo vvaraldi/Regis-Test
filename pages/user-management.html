@@ -778,6 +778,27 @@
           <button type="button" class="btn btn-secondary btn-sm" id="vl-refresh-btn">🔄 Actualiser</button>
         </div>
       </div>
+
+      <!-- the QR code of the public sign-up page, last in the tab (it used to be in "Liens et astuces") -->
+      <div class="data-export-section links-card" id="links-volunteer-card" style="margin-top: var(--space-md);">
+        <div class="data-export-section__header">
+          <span>🔳</span>
+          <h3>Code QR de l'inscription</h3>
+        </div>
+        <p class="data-export-section__description">
+          Page publique d'inscription (vélo). Imprimez le code QR pour l'afficher à l'entrée des sentiers.
+        </p>
+        <div class="links-qr">
+          <div class="links-qr__image" id="links-volunteer-qr" aria-label="Code QR de la page d'inscription des bénévoles"></div>
+          <div class="links-qr__side">
+            <div class="links-row">
+              <a class="links-url" id="link-volunteer" target="_blank" rel="noopener"></a>
+              <button class="btn btn-secondary btn-sm" type="button" data-copy="link-volunteer">📋 Copier</button>
+            </div>
+            <a class="btn btn-secondary btn-sm" id="links-volunteer-qr-download" download="qrcode-inscription-benevoles.svg" hidden>⬇️ Télécharger le code QR</a>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- TAB: TRAILS -->
@@ -1394,25 +1415,6 @@
         </div>
       </div>
 
-      <div class="data-export-section links-card" id="links-volunteer-card">
-        <div class="data-export-section__header">
-          <span>🙋</span>
-          <h3>Inscription des bénévoles</h3>
-        </div>
-        <p class="data-export-section__description">
-          Page publique d'inscription (vélo). Imprimez le code QR pour l'afficher à l'entrée des sentiers.
-        </p>
-        <div class="links-qr">
-          <div class="links-qr__image" id="links-volunteer-qr" aria-label="Code QR de la page d'inscription des bénévoles"></div>
-          <div class="links-qr__side">
-            <div class="links-row">
-              <a class="links-url" id="link-volunteer" target="_blank" rel="noopener"></a>
-              <button class="btn btn-secondary btn-sm" type="button" data-copy="link-volunteer">📋 Copier</button>
-            </div>
-            <a class="btn btn-secondary btn-sm" id="links-volunteer-qr-download" download="qrcode-inscription-benevoles.svg" hidden>⬇️ Télécharger le code QR</a>
-          </div>
-        </div>
-      </div>
     </div>
   </main>
 
@@ -3093,8 +3095,9 @@ Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,fa
             NoticeAdmin.init(currentUser.uid);   // the e-mail notices (system admin only)
             SeasonSummaryView.mount(document.getElementById('summary-root'));   // reads nothing until "Calculer le bilan" is pressed
           }
-          // Volunteers (bike network only): shown to a system admin or an admin who works in bike
-          const bikeAdmin = isCurrentUserSystemAdmin || myNetworks().includes('bike');
+          // Volunteers (bike network only): shown to a system admin or an admin who works in bike, and only while the bike activity is the one in use
+          // (hidden in winter, when everybody is on the ski activity); their QR code is at the bottom of the tab
+          const bikeAdmin = (isCurrentUserSystemAdmin || myNetworks().includes('bike')) && Network.current() === 'bike';
           if (bikeAdmin) {
             document.getElementById('volunteers-tab-btn').style.display = '';
             loadVolunteersTab();
