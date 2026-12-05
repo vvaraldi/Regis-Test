@@ -139,9 +139,12 @@
     section('FERMETURES', buckets.closing, 'closing');
     section('OUVERTURES', buckets.opening, 'opening');
     section('CHANGEMENTS D’OUVERTURE', buckets.mode, 'mode');
+    // the foot names the two map-only pages (same folder as the public list address given in NOTICE_LINK); nothing is invented when that address is not a public-list page
+    const beside = page => /public-list\.html/.test(i.link || '') ? i.link.replace('public-list.html', page) : '';
+    const maps = beside('public-downhill.html') ? ['Descentes, carte seule : ' + beside('public-downhill.html'), 'Montées, carte seule : ' + beside('public-uphill.html')] : [];
     const trailsTotal = buckets.closing.length + buckets.opening.length + buckets.mode.length;
     const shown = max - budget, more = trailsTotal - shown;
-    if (more > 0) blocks.push('… et ' + more + ' autre' + (more > 1 ? 's' : '') + ' changement' + (more > 1 ? 's' : '') + (i.link ? ' (voir la page publique).' : '.'));
+    if (more > 0) blocks.push('… et ' + more + ' autre' + (more > 1 ? 's' : '') + ' changement' + (more > 1 ? 's' : '') + (maps.length ? ' (voir les cartes).' : '.'));
 
     let hasWeather = false;
     if (weather) {
@@ -156,12 +159,7 @@
       : total ? FILE_LABEL + ' – Changements d’état (' + total + ')'
       : FILE_LABEL + ' – Relevé météo';
     const foot = [];
-    if (i.link) {
-      foot.push('Page publique : ' + i.link);
-      // the two map-only pages sit beside the public list page: same folder, same site
-      const beside = page => /public-list\.html/.test(i.link) ? i.link.replace('public-list.html', page) : '';
-      if (beside('public-downhill.html')) foot.push('Descentes, carte seule : ' + beside('public-downhill.html'), 'Montées, carte seule : ' + beside('public-uphill.html'));
-    }
+    if (maps.length) foot.push(...maps, '');
     foot.push(i.contact ? 'Pour ne plus recevoir ces avis, écrivez à ' + i.contact + '.' : 'Pour ne plus recevoir ces avis, contactez l’administrateur de Régis.');
     const text = [FILE_LABEL + ' — avis du ' + dateTime(i.now instanceof Date ? i.now : new Date()), ...blocks, foot.join('\n')].join('\n\n');
     return { subject, text, counts: { closing: buckets.closing.length, opening: buckets.opening.length, mode: buckets.mode.length, shut: shut.length, reopened: reopened.length, shown, more: Math.max(0, more) }, hasWeather };
