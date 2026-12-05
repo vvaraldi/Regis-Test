@@ -19,6 +19,12 @@
     .ps-header__meta { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; }
     .ps-header a { color: #fff; opacity: 0.85; text-decoration: none; }
     .ps-header a:hover { opacity: 1; text-decoration: underline; }
+    /* The Mont Orford logo (dark blue): on a white plate so it stays readable on the coloured banner; it leads back to the portal */
+    .ps-header__brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+    .ps-header a.ps-logo { display: flex; flex: none; background: #fff; border-radius: 8px; padding: 0.2rem 0.5rem; opacity: 1; box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
+    .ps-header a.ps-logo:hover { text-decoration: none; box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+    .ps-header a.ps-logo[hidden] { display: none; }
+    .ps-logo img { display: block; height: 2.6rem; width: auto; }
     .ps-theme-btn { background: rgba(255,255,255,0.18); border: 0; border-radius: 8px; color: #fff; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0.4rem 0.55rem; }
 
     .ps-footer { text-align: center; font-size: 0.75rem; color: var(--theme-text-light); padding: 0 1rem 0.4rem; }
@@ -37,7 +43,11 @@
 </head>
 <body data-theme="light" data-module="status">
   <header class="ps-header">
-    <h1 id="page-title">Mont Orford</h1>
+    <div class="ps-header__brand">
+      <!-- The logo (BRANDING.logoImage) leads back to the portal; hidden when the branding has no logo image -->
+      <a class="ps-logo" id="logo-link" href="../index.html" title="Retour au portail" aria-label="Retour au portail" hidden><img id="logo-img" alt="Mont Orford"></a>
+      <h1 id="page-title">Mont Orford</h1>
+    </div>
     <div class="ps-header__meta">
       <span>Dernière mise à jour : <strong id="last-update">--</strong></span>
       <!-- When the public file was last rewritten (it is read every minute): proves the page is alive even when no trail changed -->
@@ -198,6 +208,7 @@
       const kindSuffix = currentKind && (network.inspectionKinds || []).length > 1 ? ` — ${TrailService.kindLabel(currentKind)}` : '';
       const title = `Mont Orford - ${network.publicTitle}${kindSuffix}`;
       el('page-title').textContent = `${brand.logoImage ? '' : brand.logo + ' '}${title}`;
+      if (brand.logoImage) { el('logo-img').src = siteUrl(brand.logoImage); el('logo-link').hidden = false; }
       document.title = title;
     }
 
