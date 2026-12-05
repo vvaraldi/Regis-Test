@@ -419,13 +419,13 @@
       <button class="admin-tabs__btn" data-tab="health" id="health-tab-btn" onclick="switchTab('health')" style="display: none;">
         🩺 Santé
       </button>
-      <button class="admin-tabs__btn" data-tab="notices" id="notices-tab-btn" onclick="switchTab('notices')">
+      <button class="admin-tabs__btn" data-tab="notices" id="notices-tab-btn" onclick="switchTab('notices')" style="display: none;">
         📧 Avis par courriel
       </button>
       <button class="admin-tabs__btn" data-tab="station" id="station-tab-btn" onclick="switchTab('station')" style="display: none;">
         🌦️ Station météo
       </button>
-      <button class="admin-tabs__btn" data-tab="summary" id="summary-tab-btn" onclick="switchTab('summary')">
+      <button class="admin-tabs__btn" data-tab="summary" id="summary-tab-btn" onclick="switchTab('summary')" style="display: none;">
         📄 Bilan de saison
       </button>
       <button class="admin-tabs__btn" data-tab="links" onclick="switchTab('links')">
@@ -1560,8 +1560,8 @@
     // TAB NAVIGATION
     // ========================================
     
-    // Sentiers, Cartes, Données, Statut public and Santé are for the system admin only (the others never see these tabs)
-    const SYSTEM_ADMIN_TABS = ['trails', 'maps', 'data', 'publication', 'health', 'station'];
+    // Sentiers, Cartes, Données, Statut public, Santé, Avis par courriel, Station météo and Bilan de saison are for the system admin only (an admin never sees these tabs)
+    const SYSTEM_ADMIN_TABS = ['trails', 'maps', 'data', 'publication', 'health', 'notices', 'station', 'summary'];
 
     function switchTab(tabName) {
       if (SYSTEM_ADMIN_TABS.includes(tabName) && !isCurrentUserSystemAdmin) return;
@@ -3034,8 +3034,9 @@ Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,fa
             MapCalibration.init(currentUser.uid);
             PublicStatusAdmin.init(currentUser.uid);
             SystemHealthAdmin.init();
+            NoticeAdmin.init(currentUser.uid);   // the e-mail notices (system admin only)
+            SeasonSummaryView.mount(document.getElementById('summary-root'));   // reads nothing until "Calculer le bilan" is pressed
           }
-          NoticeAdmin.init(currentUser.uid);   // the e-mail notices (every administrator)
           // Volunteers (bike network only): shown to a system admin or an admin who works in bike
           const bikeAdmin = isCurrentUserSystemAdmin || myNetworks().includes('bike');
           if (bikeAdmin) {
@@ -3043,7 +3044,6 @@ Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,fa
             loadVolunteersTab();
           }
           setupLinksTab(bikeAdmin);
-          SeasonSummaryView.mount(document.getElementById('summary-root'));   // reads nothing until "Calculer le bilan" is pressed
           document.getElementById('volunteers-select-all').addEventListener('change', (e) => toggleAllVolunteers(e.target.checked));
           document.getElementById('delete-selected-volunteers-btn').addEventListener('click', deleteSelectedVolunteers);
           document.getElementById('delete-all-volunteers-btn').addEventListener('click', deleteAllVolunteers);
