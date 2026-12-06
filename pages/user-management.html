@@ -1384,7 +1384,7 @@
         </div>
       </div>
 
-      <div class="data-export-section links-card" id="links-qrsheet-card" hidden>
+      <div class="data-export-section links-card" id="links-qrsheet-card">
         <div class="data-export-section__header">
           <span>🔳</span>
           <h3>Codes QR des sentiers</h3>
@@ -1643,7 +1643,6 @@
       ['downhill', 'uphill'].forEach(kind => { const a = document.getElementById('link-public-' + kind); a.href = a.textContent = pageLink(`public-${kind}.html`); });
 
       document.getElementById('links-volunteer-card').hidden = !showVolunteers;
-      document.getElementById('links-qrsheet-card').hidden = !isCurrentUserSystemAdmin;   // the QR sheet is for the system admin
       if (showVolunteers) {
         const link = pageLink('maintenance-volunteer-register.html');
         const volunteer = document.getElementById('link-volunteer');

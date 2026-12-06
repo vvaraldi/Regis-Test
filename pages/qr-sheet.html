@@ -226,7 +226,7 @@
     function initQrSheet() {
       checkAuthStatus({
         requireAuth: true,
-        requiredRoles: ['system_admin'],
+        requiredRoles: ['admin', 'system_admin'],
         onAuthenticated: () => load().catch(e => { console.error('QR sheet:', e); showMessage('La planche n\'a pas pu être préparée.', 'error', 5000); })
       });
     }
