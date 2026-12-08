@@ -26,6 +26,12 @@
     .ps-header a.ps-logo:hover { text-decoration: none; box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
     .ps-header a.ps-logo[hidden] { display: none; }
     .ps-logo img { display: block; height: 2.6rem; width: auto; }
+    /* "Vue simplifiée : [Descentes] [Montées]": the two map-only pages, each opens in a new tab */
+    .ps-simple { display: flex; align-items: center; gap: 0.5rem; }
+    .ps-simple__label { opacity: 0.85; white-space: nowrap; }
+    .ps-header a.ps-simple__btn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.75rem; border: 1px solid rgba(255,255,255,0.7); border-radius: 999px; background: rgba(255,255,255,0.15); font-weight: 600; white-space: nowrap; opacity: 1; }
+    .ps-header a.ps-simple__btn:hover { background: rgba(255,255,255,0.3); text-decoration: none; }
+    .ps-simple__btn svg { width: 0.85em; height: 0.85em; flex: none; }
     .ps-theme-btn { background: rgba(255,255,255,0.18); border: 0; border-radius: 8px; color: #fff; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0.4rem 0.55rem; }
 
     /* body is a flex column (main.css): width/min-width keep the page from widening */
@@ -54,6 +60,8 @@
     @media (max-width: 760px) {
       .ps-header { padding: 0.9rem 1rem; }
       .ps-header h1 { font-size: 1.05rem; }
+      .ps-simple { gap: 0.35rem; font-size: 0.8rem; }
+      .ps-header a.ps-simple__btn { padding: 0.25rem 0.6rem; }
     }
   </style>
 </head>
@@ -65,6 +73,11 @@
       <h1 id="page-title">Mont Orford</h1>
     </div>
     <div class="ps-header__meta">
+      <div class="ps-simple">
+        <span class="ps-simple__label">Vue simplifiée :</span>
+        <a class="ps-simple__btn" id="simple-downhill" href="public-downhill.html" target="_blank" rel="noopener">Descentes<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr-only"> (s'ouvre dans un nouvel onglet)</span></a>
+        <a class="ps-simple__btn" id="simple-uphill" href="public-uphill.html" target="_blank" rel="noopener">Montées<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr-only"> (s'ouvre dans un nouvel onglet)</span></a>
+      </div>
       <span>Dernière mise à jour : <strong id="last-update">--</strong></span>
       <!-- When the public file was last rewritten (it is read every minute): proves the page is alive even when no trail changed -->
       <span id="data-checked-wrap" hidden>Données vérifiées : <strong id="data-checked">--</strong></span>
@@ -167,6 +180,8 @@
       }));
       // the link to the map keeps the preview choice
       if (forced) el('map-link').href = 'public-status.html?network=' + forced;
+      // ...and so do the two simplified-view buttons
+      if (forced) { el('simple-downhill').href = 'public-downhill.html?network=' + forced; el('simple-uphill').href = 'public-uphill.html?network=' + forced; }
     }
 
     function showError(message) {
