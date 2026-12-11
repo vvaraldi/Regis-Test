@@ -9,18 +9,27 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
   <link rel="stylesheet" href="../css/main.css">
   <style>
-    .md-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 0.75rem; }
-    .md-for { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; border: 0; margin: 0; padding: 0; min-width: 0; }
-    .md-for legend { font-weight: 600; margin: 0; padding: 0; }
-    .md-check { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; min-height: 44px; }
-    .md-check input { width: 1.15rem; height: 1.15rem; flex: none; margin: 0; }
-    /* "pour" is one choice out of three (radio buttons underneath), drawn as tick boxes */
-    .md-for input { appearance: none; -webkit-appearance: none; border: 2px solid #6b7280; border-radius: 4px; background: var(--theme-surface, #fff); display: grid; place-content: center; cursor: pointer; }
-    .md-for input:checked { background: var(--color-logo-blue); border-color: var(--color-logo-blue); }
-    .md-for input:checked::after { content: "✓"; color: #fff; font-size: 0.85rem; font-weight: 700; line-height: 1; }
-    .md-for input:focus-visible { outline: 3px solid var(--theme-accent, #2563eb); outline-offset: 2px; }
+    .md-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+    .md-aud { border: 1px solid var(--theme-border); border-radius: 10px; padding: 0.75rem 1rem 1rem; min-width: 0; }
+    .md-aud h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+    .md-lang { font-size: 0.8125rem; font-weight: 700; color: var(--theme-text-secondary); margin: 0.75rem 0 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
+    .md-bold { border: 1px solid var(--theme-border); background: var(--theme-surface, #fff); color: inherit; border-radius: 6px; min-width: 2.25rem; min-height: 2rem; font-weight: 700; cursor: pointer; }
+    .md-bold:focus-visible, .md-box:focus-visible { outline: 3px solid var(--theme-accent, #2563eb); outline-offset: 2px; }
+    .md-box { min-height: 4.5rem; border: 1px solid var(--theme-border); border-radius: 8px; padding: 0.5rem 0.75rem; background: var(--theme-surface, #fff); text-align: center; overflow-wrap: anywhere; line-height: 1.4; }
+    .md-box:empty::before { content: attr(data-placeholder); color: var(--theme-text-secondary); }
+    .md-box.md-box--over { border-color: var(--color-danger); }
     .md-count { font-size: 0.8125rem; color: var(--theme-text-secondary); text-align: right; margin: 0.25rem 0 0; }
-    .md-when { font-size: 0.875rem; color: var(--theme-text-secondary); margin: 0.5rem 0 0; }
+    .md-count--over { color: var(--color-danger); font-weight: 600; }
+    .md-pour { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .md-pour legend { font-weight: 600; padding: 0; margin: 0.75rem 0 0.4rem; }
+    .md-pour legend:first-child { margin-top: 0; }
+    .md-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--theme-border); border-radius: 8px; overflow: hidden; }
+    .md-seg label { display: flex; align-items: center; min-height: 44px; padding: 0 1rem; cursor: pointer; background: var(--theme-surface, #fff); position: relative; }
+    .md-seg label + label { border-left: 1px solid var(--theme-border); }
+    .md-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .md-seg label:has(input:checked) { background: var(--color-logo-blue); color: #fff; font-weight: 600; }
+    .md-seg label:has(input:focus-visible) { outline: 3px solid var(--theme-accent, #2563eb); outline-offset: -3px; }
+    .md-when { font-size: 0.875rem; color: var(--theme-text-secondary); margin: 0.75rem 0 0; }
     .md-errors { color: var(--color-danger); font-size: 0.875rem; margin: 0.5rem 0 0; }
     .md-errors:empty { display: none; }
     .md-list { list-style: none; margin: 0; padding: 0; }
@@ -32,7 +41,9 @@
     .md-pill--online { background: #12843c; border-color: #12843c; color: #fff; }
     .md-pill--coming { background: #af6005; border-color: #af6005; color: #fff; }
     .md-pill--over { color: var(--theme-text-secondary); }
-    .md-text { white-space: pre-line; overflow-wrap: anywhere; margin: 0.4rem 0; }
+    .md-text { overflow-wrap: anywhere; margin: 0.25rem 0; }
+    .md-tag { font-size: 0.6875rem; font-weight: 700; color: var(--theme-text-secondary); margin-right: 0.35rem; }
+    .md-empty { color: var(--theme-text-secondary); font-style: italic; margin: 0.25rem 0; }
     .md-meta { font-size: 0.8125rem; color: var(--theme-text-secondary); margin: 0; }
   </style>
 </head>
@@ -48,11 +59,13 @@
       <form id="message-form" class="section-card" novalidate>
         <div class="section-card__header"><h2 class="section-card__title" id="form-title">💬 Mot du jour</h2></div>
         <div class="section-card__body">
-          <label class="form-label" for="message-text">Message</label>
-          <textarea class="form-textarea" id="message-text" rows="5" maxlength="500" placeholder="Le message du jour, partagé avec le statut"></textarea>
-          <p class="md-count" id="message-count">0 / 500</p>
-          <div class="md-options">
-            <fieldset class="md-for" id="message-for"><legend>Pour</legend></fieldset>
+          <p class="md-meta" id="form-help">Le formulaire reprend le dernier message écrit : changez ce qui change. Une case vide = pas de texte pour ce public dans cette langue (elle ne garde pas l'ancien).</p>
+          <div class="md-grid" id="message-boxes"></div>
+          <div class="md-grid" style="margin-top: 1rem;">
+            <div class="md-aud">
+              <fieldset class="md-pour" id="message-starts"><legend>Début</legend></fieldset>
+              <fieldset class="md-pour" id="message-ends"><legend>Fin</legend></fieldset>
+            </div>
           </div>
           <p class="md-when" id="message-when"></p>
           <p class="md-errors" id="form-errors" role="alert"></p>
@@ -63,16 +76,6 @@
           <button type="submit" class="btn btn-primary" id="save-btn">Publier le message</button>
         </div>
       </form>
-    </section>
-
-    <!-- A GENERAL switch, not part of a message: saved as soon as it is ticked or unticked -->
-    <section class="content-section">
-      <div class="section-card">
-        <div class="section-card__body">
-          <label class="md-check"><input type="checkbox" id="message-show" checked disabled> Afficher le mot du jour au bas des pages simplifiées</label>
-          <p class="md-meta" id="show-note">Réglage général, enregistré dès qu'on le change : il vaut pour le message en ligne et les suivants.</p>
-        </div>
-      </div>
     </section>
 
     <section class="content-section">
@@ -101,88 +104,91 @@
     let editing = null;      // the record being corrected
     let messages = [];
     let saving = false;
+    let touched = false;     // the person typed or chose something: the list loading must not fill the form again
     let isSystemAdmin = false;   // only the system admin deletes (the rules say the same)
 
-    let forTouched = false;      // the person ticked a "pour" themselves: the list loading must not change it
+    const boxOf = (audience, lang) => el(`box-${audience}-${lang}`);
+    const allBoxes = () => MS.AUDIENCES.flatMap(a => MS.LANGS.map(l => ({ audience: a.id, lang: l.id, box: boxOf(a.id, l.id) })));
 
-    /** "Pour": the three boxes, one ticked at a time */
-    const getFor = () => { const box = document.querySelector('input[name="message-for"]:checked'); return box ? box.value : 'today'; };
-    const setFor = value => { const choice = MS.FOR[value] ? value : 'today'; document.querySelectorAll('input[name="message-for"]').forEach(box => { box.checked = box.value === choice; }); };
-    /** A new message starts with the choice of the previous one; with no previous message, the day only */
-    const previousFor = () => (messages[0] && MS.FOR[messages[0].validFor]) ? messages[0].validFor : 'today';
+    /** What is typed in the six boxes, as the mini HTML (words, <b>, <br>) */
+    function readTexts() {
+      const texts = {};
+      MS.AUDIENCES.forEach(a => { texts[a.id] = {}; MS.LANGS.forEach(l => { texts[a.id][l.id] = MS.cleanHtml(boxOf(a.id, l.id).innerHTML); }); });
+      return texts;
+    }
+    function writeTexts(texts) {
+      const clean = MS.normTexts(texts);
+      allBoxes().forEach(b => { b.box.innerHTML = clean[b.audience][b.lang]; });
+      countAll();
+    }
+
+    const getChoice = name => { const input = document.querySelector(`input[name="${name}"]:checked`); return input ? input.value : null; };
+    const setChoice = (name, list, value, fallback) => { const choice = list[value] ? value : fallback; document.querySelectorAll(`input[name="${name}"]`).forEach(i => { i.checked = i.value === choice; }); };
+    const getStarts = () => getChoice('message-starts') || 'today';
+    const getEnds = () => getChoice('message-ends') || 'next';
+
+    /** A new message starts as the previous one (the one written last, even when it is over); with none, the day only */
+    function prefill() {
+      const previous = messages[0];
+      writeTexts(previous ? previous.texts : MS.emptyTexts());
+      setChoice('message-starts', MS.STARTS, previous && previous.starts, 'today');
+      setChoice('message-ends', MS.ENDS, previous && previous.ends, 'day');
+    }
 
     const STATE = { online: 'En ligne', coming: 'À venir', over: 'Terminé' };
     const when = t => t ? formatDateTime(new Date(MS.msOf(t))) : '';
     const dayName = date => date.toLocaleDateString('fr-CA', { timeZone: MS.TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' });
 
-    /** Under the form: what the chosen "pour" means, in words */
+    /** Under the form: what the chosen start and end mean, in words */
     function explain() {
-      const choice = getFor();
+      const starts = getStarts(), ends = getEnds();
       const written = editing ? new Date(MS.msOf(editing.createdAt) || Date.now()) : new Date();
-      const v = MS.validity(choice, written);
-      el('message-when').textContent = choice === 'next' ? 'Reste affiché jusqu\'à ce qu\'un autre message le remplace.'
-        : choice === 'tomorrow' ? `Affiché ${dayName(v.validFrom)}, de minuit à minuit.${editing ? '' : ' Le courriel d\'avis part dès maintenant.'}`
-          : `Affiché jusqu'à minuit, le ${dayName(written)}.`;
+      const v = MS.validity(starts, ends, written);
+      const from = starts === 'tomorrow' ? `Affiché à partir de minuit, le ${dayName(v.validFrom)}.` : 'Affiché dès maintenant.';
+      const until = ends === 'next' ? 'Reste affiché jusqu\'à ce qu\'un autre message le remplace.' : `Jusqu'à minuit, le ${dayName(new Date(v.validUntil.getTime() - 3600e3))}.`;
+      el('message-when').textContent = `${from} ${until}${!editing && starts === 'tomorrow' ? ' Le courriel d\'avis part dès maintenant.' : ''}`;
     }
 
-    function count() { el('message-count').textContent = `${el('message-text').value.length} / ${MS.MAX_LENGTH}`; }
+    function countAll() {
+      allBoxes().forEach(b => {
+        const n = MS.plainText(b.box.innerHTML).length;
+        const counter = el(`count-${b.audience}-${b.lang}`);
+        counter.textContent = `${n} / ${MS.MAX_LENGTH}`;
+        counter.classList.toggle('md-count--over', n > MS.MAX_LENGTH);
+        b.box.classList.toggle('md-box--over', n > MS.MAX_LENGTH);
+      });
+    }
 
     function clearErrors() { el('form-errors').textContent = ''; }
 
     function resetForm() {
       editing = null;
-      el('message-text').value = '';
-      forTouched = false;
-      setFor(previousFor());
+      touched = false;
+      prefill();
       el('form-title').textContent = '💬 Mot du jour';
       el('save-btn').textContent = 'Publier le message';
       el('cancel-btn').style.display = 'none';
       el('delete-btn').style.display = 'none';
-      clearErrors(); count(); explain();
+      clearErrors(); explain();
     }
 
     function startEdit(id) {
       const record = messages.find(m => m.id === id);
       if (!record) return;
       editing = record;
-      el('message-text').value = record.text || '';
-      setFor(record.validFor);
+      touched = true;
+      writeTexts(record.texts);
+      setChoice('message-starts', MS.STARTS, record.starts, 'today');
+      setChoice('message-ends', MS.ENDS, record.ends, 'day');
       el('form-title').textContent = `✏️ Corriger le message du ${when(record.createdAt)}`;
       el('save-btn').textContent = 'Enregistrer la correction';
       el('cancel-btn').style.display = '';
       el('delete-btn').style.display = isSystemAdmin ? '' : 'none';
-      clearErrors(); count(); explain();
+      clearErrors(); explain();
       el('message-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     const whoAmI = () => ({ uid: currentUser.uid, name: (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.name) || currentUser.email || '' });
-
-    // ---- the general switch of the simplified pages ----
-    async function loadShow() {
-      const box = el('message-show');
-      try {
-        box.checked = await MS.showOnSimple(db);
-        box.disabled = false;   // greyed until the real value is known: it must not be saved from a guess
-      } catch (error) {
-        console.error('Reading the switch:', error);
-        el('show-note').textContent = 'Ce réglage n\'a pas pu être lu : rechargez la page.';
-      }
-    }
-
-    async function saveShow() {
-      const box = el('message-show'), value = box.checked;
-      box.disabled = true;
-      try {
-        await MS.setShowOnSimple(db, firebase, value, whoAmI());
-        showToast(value ? 'Le mot du jour sera affiché sur les pages simplifiées.' : 'Le mot du jour ne sera plus affiché sur les pages simplifiées.', 'success');
-      } catch (error) {
-        console.error('Saving the switch:', error);
-        box.checked = !value;
-        showToast(error && error.code === 'permission-denied' ? 'Accès refusé : les règles Firebase à jour sont-elles publiées ?' : 'Erreur : le réglage n\'a pas été enregistré.', 'error');
-      } finally {
-        box.disabled = false;
-      }
-    }
 
     async function saveMessage(event) {
       if (event) event.preventDefault();
@@ -191,11 +197,11 @@
       saving = true;
       el('save-btn').disabled = true;
       const user = whoAmI();
-      const data = { text: el('message-text').value, validFor: getFor() };
+      const data = { texts: readTexts(), starts: getStarts(), ends: getEnds() };
       try {
         const result = editing ? await MS.update(db, firebase, editing.id, editing, data, user) : await MS.save(db, firebase, data, user);
         if (!result.ok) { el('form-errors').textContent = Object.values(result.errors).join(' '); return; }
-        showToast(editing ? 'Correction enregistrée.' : 'Message enregistré.', 'success');
+        showToast(editing ? 'Correction enregistrée.' : (MS.isEmpty(data.texts) ? 'Message vide enregistré : il efface le message public.' : 'Message enregistré.'), 'success');
         resetForm();
         await loadList();
       } catch (error) {
@@ -222,22 +228,30 @@
       }
     }
 
+    /** The texts of one record, one line per filled box (the words are the cleaned mini HTML: bold stays bold, nothing else) */
+    function textsHtml(m) {
+      const t = MS.normTexts(m.texts);
+      const lines = [];
+      MS.AUDIENCES.forEach(a => MS.LANGS.forEach(l => { if (MS.plainText(t[a.id][l.id])) lines.push(`<p class="md-text"><span class="md-tag">${a.short} ${l.short}</span>${t[a.id][l.id]}</p>`); }));
+      return lines.length ? lines.join('') : '<p class="md-empty">Aucun texte : ce message efface le message public.</p>';
+    }
+
     function render() {
       const now = new Date();
       el('list-title').textContent = `📋 Historique (${messages.length})`;
       el('list-empty').style.display = messages.length ? 'none' : '';
       el('message-list').innerHTML = messages.map(m => {
         const state = MS.stateOf(m, messages, now);
-        const forWords = MS.FOR[m.validFor] || '';
+        const startsWords = MS.STARTS[m.starts] || '', endsWords = MS.ENDS[m.ends] || '';
         const written = `Écrit le ${when(m.createdAt)}${m.createdByName ? ' par ' + m.createdByName : ''}`;
         const changed = m.modifiedAt ? ` · Modifié le ${when(m.modifiedAt)}${m.modifiedByName ? ' par ' + m.modifiedByName : ''}` : '';
         return `<li class="md-item" data-id="${escapeHtml(m.id)}">
           <div class="md-head">
             <span class="md-pill md-pill--${state}">${STATE[state]}</span>
-            <span>Pour : ${escapeHtml(forWords)}</span>
+            <span>Début : ${escapeHtml(startsWords)} · Fin : ${escapeHtml(endsWords)}${state === 'coming' ? ' · à partir du ' + escapeHtml(when(m.validFrom)) : ''}</span>
             <span class="md-head__actions"><button type="button" class="btn btn-secondary btn-sm" data-edit="${escapeHtml(m.id)}">✏️ Modifier</button>${isSystemAdmin ? ` <button type="button" class="btn btn-danger btn-sm" data-delete="${escapeHtml(m.id)}" aria-label="Supprimer ce message" title="Supprimer ce message">🗑️</button>` : ''}</span>
           </div>
-          <p class="md-text">${escapeHtml(m.text || '')}</p>
+          ${textsHtml(m)}
           <p class="md-meta">${escapeHtml(written + changed)}</p>
         </li>`;
       }).join('');
@@ -254,18 +268,44 @@
         messages = [];
       }
       render();
-      if (!editing && !forTouched) { setFor(previousFor()); explain(); }
+      if (!editing && !touched) { prefill(); explain(); }
+    }
+
+    /** The six boxes: a bold button and an editable box each (plain paste only: no other formatting gets in) */
+    function buildBoxes() {
+      el('message-boxes').innerHTML = MS.AUDIENCES.map((a, i) => `<div class="md-aud"><h3>${escapeHtml(a.label)}</h3>` + MS.LANGS.map(l => `
+        <div class="md-lang"><span id="lbl-${a.id}-${l.id}">${escapeHtml(l.label)}</span><button type="button" class="md-bold" data-bold="${a.id}-${l.id}" aria-label="${l.id === 'fr' ? 'Mettre en gras' : 'Bold'} : ${escapeHtml(a.label)}, ${escapeHtml(l.label)}" title="${l.id === 'fr' ? 'Gras (Ctrl+B)' : 'Bold (Ctrl+B)'}">${l.id === 'fr' ? 'G' : 'B'}</button></div>
+        <div class="md-box" id="box-${a.id}-${l.id}" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lbl-${a.id}-${l.id}" data-placeholder="${l.id === 'fr' ? 'Message en français' : 'Message in English'}"></div>
+        <p class="md-count" id="count-${a.id}-${l.id}">0 / ${MS.MAX_LENGTH}</p>`).join('') + '</div>').join('');
+      allBoxes().forEach(b => {
+        b.box.addEventListener('input', () => { touched = true; clearErrors(); countAll(); });
+        b.box.addEventListener('paste', e => {
+          e.preventDefault();
+          const words = ((e.clipboardData || window.clipboardData).getData('text/plain') || '').replace(/\r\n?/g, '\n');
+          document.execCommand('insertText', false, words);
+        });
+        b.box.addEventListener('drop', e => e.preventDefault());
+      });
+      document.querySelectorAll('[data-bold]').forEach(button => {
+        button.addEventListener('mousedown', e => e.preventDefault());   // the selection stays in the box
+        button.addEventListener('click', () => { const box = el('box-' + button.dataset.bold); if (document.activeElement !== box) box.focus(); document.execCommand('bold'); touched = true; countAll(); });
+      });
+    }
+
+    function buildChoices() {
+      el('message-starts').insertAdjacentHTML('beforeend', '<div class="md-seg">' + Object.entries(MS.STARTS).map(([id, label]) => `<label><input type="radio" name="message-starts" value="${id}"> ${escapeHtml(label)}</label>`).join('') + '</div>');
+      el('message-ends').insertAdjacentHTML('beforeend', '<div class="md-seg">' + Object.entries(MS.ENDS).map(([id, label]) => `<label><input type="radio" name="message-ends" value="${id}"> ${escapeHtml(label)}</label>`).join('') + '</div>');
+      ['message-starts', 'message-ends'].forEach(id => el(id).addEventListener('change', () => { touched = true; explain(); }));
     }
 
     function initMeteoMessage() {
-      el('message-for').insertAdjacentHTML('beforeend', Object.entries(MS.FOR).map(([id, label]) => `<label class="md-check"><input type="radio" name="message-for" value="${id}"> ${escapeHtml(label)}</label>`).join(''));
-      setFor('today');
+      buildBoxes();
+      buildChoices();
+      setChoice('message-starts', MS.STARTS, 'today', 'today');
+      setChoice('message-ends', MS.ENDS, 'day', 'day');
       el('message-form').addEventListener('submit', saveMessage);
-      el('message-text').addEventListener('input', () => { clearErrors(); count(); });
-      el('message-for').addEventListener('change', () => { forTouched = true; explain(); });
       el('cancel-btn').addEventListener('click', resetForm);
       el('delete-btn').addEventListener('click', () => deleteMessage());
-      el('message-show').addEventListener('change', saveShow);
 
       checkAuthStatus({
         requireAuth: true,
@@ -279,7 +319,7 @@
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(link => link.style.display = '');
           }
           resetForm();
-          await Promise.all([loadList(), loadShow()]);
+          await loadList();
         }
       });
     }

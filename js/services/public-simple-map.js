@@ -2,7 +2,7 @@
  * The simplified public maps: pages/public-downhill.html and pages/public-uphill.html.
  * ====================================================================================
  * One map per page (<body data-kind="downhill|uphill">), ski activity whatever the season: no banner, no links, no switches.
- * From the top: the numbers of the mountain, the map, the legend, the weather, the "mot du jour" (when its box is ticked), then
+ * From the top: the numbers of the mountain, the map, the legend, the weather, then
  * one grey line (copyright, last change, last check). Meant to be shown on a screen or placed in another website.
  * Data, as on pages/public-status.html: the public file first (rewritten by the function "publishStatus"; in the bike season
  * the ski activity is in the preview file), and the live Firestore listeners only when the file cannot be read.
@@ -16,7 +16,6 @@
   let allSectors = [];  // the card of a trail names its sector
   let mapSize = null;   // natural size of the map image; marker coordinates are pixels on it
   let lastWeather = null;
-  let lastMessage = null;
   let markers = null;
   let fallbackStarted = false;
   let dayNight = false;   // the uphill page, once the new map (day | night side by side) is switched on
@@ -52,15 +51,6 @@
     panel.hidden = false;
   }
 
-  // The "mot du jour", at the bottom: only when its box was ticked, and never after its end (a file left unwritten, a screen left open)
-  function redrawMessage() {
-    const box = el('daily-message');
-    const m = lastMessage;
-    const show = !!(m && m.showOnSimplePages !== false && typeof m.text === 'string' && m.text.trim() && (!m.validUntil || Date.now() < new Date(m.validUntil).getTime()));
-    el('daily-message-text').textContent = show ? m.text : '';
-    box.hidden = !show;
-  }
-
   function showError(message) {
     el('loading').hidden = true;
     el('error').textContent = message;
@@ -73,10 +63,8 @@
     allTrails = snapshot.trails.filter(t => Network.matches(t) && t.archived !== true);
     allSectors = snapshot.sectors || [];
     lastWeather = snapshot.weather;
-    lastMessage = snapshot.message || null;
     dayNight = kind === 'uphill' && snapshot.uphillMap === 'day-night';
     showMap();
-    redrawMessage();
     if (snapshot.generatedAt) {
       el('data-checked').textContent = formatDateTime(snapshot.generatedAt);
       el('data-checked-wrap').hidden = false;
@@ -152,7 +140,6 @@
       await startFirestore();
     }
     setInterval(redrawWeather, 10 * 60 * 1000);   // the "(ancien)" mark appears by itself on a screen left open
-    setInterval(redrawMessage, 60 * 1000);        // and yesterday's message goes by itself
   }
 
   function init() {

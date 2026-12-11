@@ -48,10 +48,6 @@ body { background: var(--theme-bg); color: var(--theme-text); min-height: 100vh;
 
 /* The simplified maps: one grey line at the bottom (copyright, last change, last check) */
 body[data-kind] #weather-panel { margin-top: 0.75rem; }
-/* the "mot du jour": at the bottom of the two simplified pages, the words alone (no title), centred, line breaks kept as typed */
-.pm-message { margin-top: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--theme-border); border-radius: 8px; background: var(--theme-surface, #fff); text-align: center; }
-.pm-message[hidden] { display: none; }
-.pm-message p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .pm-foot { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.75rem; color: var(--theme-text-light); padding: 0 1rem 1rem; margin: 0; text-align: center; }
 .pm-foot strong { font-weight: 600; }
 .pm-foot [hidden] { display: none; }

@@ -1587,6 +1587,7 @@
   <script src="../js/services/system-health.js"></script>
   <script src="../js/admin/system-health-admin.js"></script>
   <script src="../js/services/notice-text.js"></script>
+  <script src="../js/services/message-service.js"></script>
   <script src="../js/admin/notice-admin.js"></script>
   <script src="../js/admin/user-reset.js"></script>
   <!-- QR code drawing for the "Liens et astuces" tab (qrcode-generator 1.4.4, MIT, bundled) -->
@@ -2557,13 +2558,14 @@
       });
     }
 
-    // CSV of the "mot du jour": one row per message, with what "pour" was chosen and from when to when it was shown
+    // CSV of the "mot du jour": one row per message, with the start and end chosen, from when to when it was shown, and the six texts (words only)
     function messageCsvRows(list) {
-      const forWords = { today: "Aujourd'hui", tomorrow: 'Demain', next: "Jusqu'au prochain message" };
+      const MS = MessageService, texts = (m, a, l) => MS.plainText(m.texts && m.texts[a] && m.texts[a][l]);
       return list.map(m => ({
         id: m.id, createdAt: m.createdAt, createdByName: m.createdByName || '', modifiedAt: m.modifiedAt || '', modifiedByName: m.modifiedByName || '',
-        pour: forWords[m.validFor] || m.validFor || '', validFrom: m.validFrom || '', validUntil: m.validUntil || '',
-        text: m.text || ''
+        debut: MS.STARTS[m.starts] || m.starts || '', fin: MS.ENDS[m.ends] || m.ends || '', validFrom: m.validFrom || '', validUntil: m.validUntil || '',
+        alpineFr: texts(m, 'alpine', 'fr'), alpineEn: texts(m, 'alpine', 'en'), randoFr: texts(m, 'touring', 'fr'), randoEn: texts(m, 'touring', 'en'),
+        pedestreFr: texts(m, 'pedestrian', 'fr'), pedestreEn: texts(m, 'pedestrian', 'en')
       }));
     }
 

@@ -1,15 +1,18 @@
 /**
  * MessageService - the "Mot du jour" (Remontées & Météo > Mot du jour): the rules of its dates and its records.
  *
- * Collection `daily_messages`: { text, validFor ('today' | 'tomorrow' | 'next'), validFrom, validUntil (null = until the
- * next message), createdAt, createdBy, createdByName, modifiedAt, modifiedBy, modifiedByName }.
+ * Collection `daily_messages`: { texts: { alpine|touring|pedestrian: { fr, en } } (six boxes, '' = nothing for that audience and
+ * language), starts ('today' | 'tomorrow'), ends ('day' = that day only | 'next' = until the next message), validFrom, validUntil
+ * (null = until the next message), createdAt, createdBy, createdByName, modifiedAt, modifiedBy, modifiedByName }.
  *
- * "Show it at the bottom of the simplified pages" is ONE general switch, not part of a message: the document weather_settings/message
- * { showOnSimple, updatedAt, updatedBy, updatedByName }. No document yet = shown.
+ * A text is stored as "mini HTML": the typed words (& < > as entities), <b>…</b> for bold and <br> for a new line - nothing else ever
+ * (cleanHtml). So the website that reads the public file can put it on its page as it is. At most 500 visible characters per box.
+ * A message stands alone: an empty box means "no text for that audience and language", never "keep the previous one".
  *
  * ONE message is public at a time: among those that have STARTED (validFrom <= now) the one that started last; it is shown only while it
  * has not ended (validUntil). So a message that was replaced never comes back, whatever its own end. The same rule is applied by
- * functions/status-publisher.js (currentMessage): tests/specs/message-service.html compares the two.
+ * functions/status-publisher.js (currentMessage, cleanHtml): tests/specs/message-service.html compares the two.
+ * The message is not shown on the public pages: it goes to the public file (for the website) and to the e-mail notice.
  *
  * "Day" means the day in Eastern time (midnight at Mont Orford), whatever the clock of the device.
  */
@@ -17,7 +20,10 @@ const MessageService = (() => {
   const COLLECTION = 'daily_messages';
   const TIME_ZONE = 'America/Toronto';
   const MAX_LENGTH = 500;
-  const FOR = Object.freeze({ today: "Aujourd'hui", tomorrow: 'Demain', next: "Jusqu'au prochain message" });
+  const STARTS = Object.freeze({ today: "Aujourd'hui", tomorrow: 'Demain' });
+  const ENDS = Object.freeze({ day: 'Ce jour seulement', next: "Jusqu'au prochain message" });
+  const AUDIENCES = Object.freeze([{ id: 'alpine', label: 'Ski alpin', short: 'ALPIN' }, { id: 'touring', label: 'Ski de randonnée', short: 'RANDO' }, { id: 'pedestrian', label: 'Randonnée pédestre', short: 'PÉDESTRE' }]);
+  const LANGS = Object.freeze([{ id: 'fr', label: 'Français', short: 'FR' }, { id: 'en', label: 'English', short: 'EN' }]);
 
   const msOf = t => !t ? 0 : typeof t.toMillis === 'function' ? t.toMillis() : typeof t.toDate === 'function' ? t.toDate().getTime() : new Date(t).getTime() || 0;
 
@@ -40,11 +46,16 @@ const MessageService = (() => {
     return new Date(guess);
   }
 
-  /** From when to when a message written at `createdAt` is shown. validFrom null = "at once" (the server's time is stored). */
-  function validity(validFor, createdAt) {
-    if (validFor === 'tomorrow') return { validFrom: midnightAfter(createdAt, 1), validUntil: midnightAfter(createdAt, 2) };
-    if (validFor === 'next') return { validFrom: null, validUntil: null };
-    return { validFrom: null, validUntil: midnightAfter(createdAt, 1) };
+  /**
+   * From when to when a message written at `createdAt` is shown. validFrom null = "at once" (the server's time is stored).
+   * Starting tomorrow: from the coming midnight; "that day only" ends at the midnight after the day it starts.
+   */
+  function validity(starts, ends, createdAt) {
+    const tomorrow = starts === 'tomorrow';
+    return {
+      validFrom: tomorrow ? midnightAfter(createdAt, 1) : null,
+      validUntil: ends === 'next' ? null : midnightAfter(createdAt, tomorrow ? 2 : 1)
+    };
   }
 
   /** The message that is public at `now`, or null. Ties on the start (two "demain") go to the one written last. */
@@ -67,37 +78,98 @@ const MessageService = (() => {
     return 'over';
   }
 
-  /** The text as it is stored: Windows line ends made plain, no trailing spaces, at most one empty line in a row */
-  const cleanText = value => String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  // ---- the text of a box: mini HTML ----
+  const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  const unescapeText = s => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e) => {
+    if (e[0] === '#') { const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : ''; }
+    const v = ENTITIES[e.toLowerCase()];
+    return v === undefined ? all : v;
+  });
+  const escapeText = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  /**
+   * Whatever HTML the editor (or anything else) holds, made into the mini HTML: words, <b>, <br>. <strong> and <b> are bold, <br> and the
+   * end of a <div> / <p> / <li> are new lines, every other tag is dropped (its words stay). Empty bold and edge new lines are removed.
+   */
+  function cleanHtml(value) {
+    const src = String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '');
+    const tokens = src.match(/<\/?[a-zA-Z][^>]*>|[^<]+|</g) || [];
+    let out = '', bold = 0, lineStart = true;
+    for (const tok of tokens) {
+      const tag = /^<(\/?)([a-zA-Z0-9]+)/.exec(tok);
+      if (!tag) {
+        const text = unescapeText(tok.replace(/[\n\t]+/g, ' ')).replace(/ /g, ' ');
+        if (text) { out += escapeText(text); lineStart = false; }
+        continue;
+      }
+      const name = tag[2].toLowerCase(), closing = tag[1] === '/';
+      if (name === 'b' || name === 'strong') {
+        if (closing) { if (bold > 0) { bold--; out += '</b>'; } } else { bold++; out += '<b>'; }
+      } else if (name === 'br') {
+        out += '<br>'; lineStart = true;
+      } else if (closing && (name === 'div' || name === 'p' || name === 'li')) {
+        if (!lineStart) { out += '<br>'; lineStart = true; }
+      } else if (!closing && (name === 'div' || name === 'p' || name === 'li') && !lineStart) {
+        out += '<br>'; lineStart = true;
+      }
+    }
+    out += '</b>'.repeat(bold);
+    return out
+      .replace(/<b>(<br>| )*<\/b>/g, m => m.replace(/<\/?b>/g, ''))   // a bold with nothing visible: only its spaces and lines stay
+      .replace(/ {2,}/g, ' ')
+      .replace(/ +(<br>)/g, '$1').replace(/(<br>) +/g, '$1')
+      .replace(/<\/b><b>/g, '')
+      .replace(/(<br>){3,}/g, '<br><br>')
+      .replace(/^(<br>)+|(<br>)+$/g, '')
+      .replace(/(<b>)(<br>)+/g, '$2$1').replace(/(<br>)+(<\/b>)/g, '$2$1')
+      .replace(/^(<br>)+|(<br>)+$/g, '')
+      .trim();
+  }
+
+  /** The visible words of a box (new lines as \n, entities as the characters): what is counted, and what the e-mail says */
+  const plainText = value => unescapeText(cleanHtml(value).replace(/<br>/g, '\n').replace(/<\/?b>/g, '')).trim();
+
+  /** { alpine: { fr, en }, touring: ..., pedestrian: ... } with the six boxes always there, each cleaned ('' when empty) */
+  function normTexts(texts) {
+    const out = {};
+    AUDIENCES.forEach(a => { out[a.id] = {}; LANGS.forEach(l => { out[a.id][l.id] = cleanHtml(texts && texts[a.id] && texts[a.id][l.id]); }); });
+    return out;
+  }
+
+  const emptyTexts = () => normTexts({});
+  const isEmpty = texts => !AUDIENCES.some(a => LANGS.some(l => plainText(texts && texts[a.id] && texts[a.id][l.id])));
+
+  /**
+   * The French e-mail text of a message: one line per audience that has a text ("Ski alpin : ..."), the French one, or the English one
+   * when there is no French. '' when there is nothing to say (an empty message sends no e-mail).
+   */
+  function mailText(texts) {
+    return AUDIENCES.map(a => {
+      const t = plainText(texts && texts[a.id] && texts[a.id].fr) || plainText(texts && texts[a.id] && texts[a.id].en);
+      return t ? a.label + ' : ' + t : '';
+    }).filter(Boolean).join('\n');
+  }
 
   function validate(data) {
     const errors = {};
-    const text = cleanText(data && data.text);
-    if (!text) errors.text = 'Écrivez le message.';
-    else if (text.length > MAX_LENGTH) errors.text = `Le message dépasse ${MAX_LENGTH} caractères.`;
-    if (!FOR[data && data.validFor]) errors.validFor = 'Choisissez pour quand est le message.';
+    if (!STARTS[data && data.starts]) errors.starts = 'Choisissez le début du message.';
+    if (!ENDS[data && data.ends]) errors.ends = 'Choisissez la fin du message.';
+    AUDIENCES.forEach(a => LANGS.forEach(l => {
+      if (plainText(data && data.texts && data.texts[a.id] && data.texts[a.id][l.id]).length > MAX_LENGTH) errors[a.id + '.' + l.id] = `${a.label} (${l.label}) dépasse ${MAX_LENGTH} caractères.`;
+    }));
     return errors;
   }
 
   const stamp = (firebase, date) => firebase.firestore.Timestamp.fromDate(date);
 
-  /** The general switch: is the message shown at the bottom of the simplified pages? */
-  async function showOnSimple(db) {
-    const snap = await db.collection('weather_settings').doc('message').get();
-    return !(snap.exists && snap.data().showOnSimple === false);
-  }
-
-  const setShowOnSimple = (db, firebase, value, user) => db.collection('weather_settings').doc('message')
-    .set({ showOnSimple: value === true, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: user.uid, updatedByName: user.name || '' });
-
-  /** A new message. data: { text, validFor }, user: { uid, name } */
+  /** A new message. data: { texts, starts, ends }, user: { uid, name } */
   async function save(db, firebase, data, user, now) {
     const errors = validate(data);
     if (Object.keys(errors).length) return { ok: false, errors };
     const server = () => firebase.firestore.FieldValue.serverTimestamp();
-    const v = validity(data.validFor, now || new Date());
+    const v = validity(data.starts, data.ends, now || new Date());
     const ref = await db.collection(COLLECTION).add({
-      text: cleanText(data.text), validFor: data.validFor,
+      texts: normTexts(data.texts), starts: data.starts, ends: data.ends,
       validFrom: v.validFrom ? stamp(firebase, v.validFrom) : server(),
       validUntil: v.validUntil ? stamp(firebase, v.validUntil) : null,
       createdAt: server(), createdBy: user.uid, createdByName: user.name || ''
@@ -106,19 +178,19 @@ const MessageService = (() => {
   }
 
   /**
-   * A correction. The dates stay as they were, unless "pour" is changed: they are then counted from the day the message was WRITTEN
-   * (correcting an old message never brings it back by itself).
+   * A correction. The dates stay as they were, unless the start or the end is changed: they are then counted from the day the message was
+   * WRITTEN (correcting an old message never brings it back by itself).
    */
   async function update(db, firebase, id, record, data, user) {
     const errors = validate(data);
     if (Object.keys(errors).length) return { ok: false, errors };
     const patch = {
-      text: cleanText(data.text), validFor: data.validFor,
+      texts: normTexts(data.texts), starts: data.starts, ends: data.ends,
       modifiedAt: firebase.firestore.FieldValue.serverTimestamp(), modifiedBy: user.uid, modifiedByName: user.name || ''
     };
-    if (data.validFor !== record.validFor) {
+    if (data.starts !== record.starts || data.ends !== record.ends) {
       const written = new Date(msOf(record.createdAt) || Date.now());
-      const v = validity(data.validFor, written);
+      const v = validity(data.starts, data.ends, written);
       patch.validFrom = stamp(firebase, v.validFrom || written);
       patch.validUntil = v.validUntil ? stamp(firebase, v.validUntil) : null;
     }
@@ -134,6 +206,6 @@ const MessageService = (() => {
     return snap.docs.map(d => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' })));
   }
 
-  return { COLLECTION, TIME_ZONE, MAX_LENGTH, FOR, msOf, partsOf, midnightAfter, validity, current, stateOf, cleanText, validate, showOnSimple, setShowOnSimple, save, update, remove, list };
+  return { COLLECTION, TIME_ZONE, MAX_LENGTH, STARTS, ENDS, AUDIENCES, LANGS, msOf, partsOf, midnightAfter, validity, current, stateOf, cleanHtml, plainText, normTexts, emptyTexts, isEmpty, mailText, validate, save, update, remove, list };
 })();
 if (typeof window !== 'undefined') window.MessageService = MessageService;

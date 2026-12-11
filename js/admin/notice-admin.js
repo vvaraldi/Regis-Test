@@ -222,7 +222,8 @@ const NoticeAdmin = (() => {
         for (const id of pending.messageIds) {
           const snap = await window.db.collection('daily_messages').doc(id).get();
           const m = snap.exists ? snap.data() : null;
-          if (m && (!m.validUntil || now.getTime() < msOf(m.validUntil))) messages.push({ text: m.text, startsAt: msOf(m.validFrom) > now.getTime() ? new Date(msOf(m.validFrom)).toISOString() : null });
+          const words = m && typeof MessageService !== 'undefined' ? MessageService.mailText(m.texts) : '';
+          if (words && (!m.validUntil || now.getTime() < msOf(m.validUntil))) messages.push({ text: words, startsAt: msOf(m.validFrom) > now.getTime() ? new Date(msOf(m.validFrom)).toISOString() : null });
         }
       } catch (e) { console.warn('Notice preview:', e); }
       built = NoticeText.build({ entries, closures: queue.filter(e => e.kind === 'closure'), weather, messages, sectors, now });

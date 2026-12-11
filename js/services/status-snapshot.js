@@ -35,7 +35,7 @@ const StatusSnapshot = (() => {
       })),
       sectors: Array.isArray(json.sectors) ? json.sectors : [],   // { id, name, order, aliases }: the list page groups the trails by sector
       weather: json.weather || null,
-      message: json.message || null,   // the "mot du jour": { text, validFrom, validUntil, updatedAt, showOnSimplePages }
+      message: json.message || null,   // the "mot du jour" (for the website, not drawn by our pages): { alpine|touring|pedestrian: { fr, en }, validFrom, validUntil, updatedAt }
       uphillMap: json.uphillMap || null   // 'day-night': the new uphill map (trails carry mapPos, statusNight, statusFoot)
     };
   }
