@@ -93,6 +93,7 @@
       const kinds = (cfg.inspectionKinds || []).filter(k => k !== 'downhill');   // the downhill map is too crowded for now
       $('qs-kind').innerHTML = kinds.map(k => `<option value="${k}">${esc(APP_CONFIG.trailKinds[k].label)} (${esc(cfg.name)})</option>`).join('');
       $('qs-shelters-box').hidden = !(cfg.features && cfg.features.shelters);
+      await TrailService.loadUphillMap(db);   // the new uphill map (its day half), once switched on
       const snap = await db.collection('trails').where('network', '==', net).get();
       window.__trails = []; snap.forEach(d => window.__trails.push({ id: d.id, ...d.data() }));
       window.__shelters = [];
@@ -106,17 +107,18 @@
       const kind = $('qs-kind').value, q = +$('qs-size').value;
       const [W, H] = PAPER, M = 6, TITLE = 14;
       $('qs-page-size') && ($('qs-page-size').textContent = `@page { size: ${W}mm ${H}mm; margin: 0; }`);
-      const map = APP_CONFIG.maps[APP_CONFIG.trailKinds[kind].map];
+      const map = APP_CONFIG.maps[TrailService.mapIdOf(kind)];
       const s = Math.min((W - 2 * M) / map.width, (H - 2 * M - TITLE) / map.height);   // mm per map pixel
       const ox = M + ((W - 2 * M) - map.width * s) / 2, oy = M + TITLE;
-      const hasPos = o => o.coordinates && typeof o.coordinates.left === 'number' && typeof o.coordinates.top === 'number';
-      const list = window.__trails.filter(t => TrailService.kindOf(t) === kind && !TrailService.isArchived(t) && hasPos(t))
+      const at = o => TrailService.coordinatesOf(o);   // where it is on the map in use
+      const inspected = window.__trails.filter(t => TrailService.kindOf(t) === kind && !TrailService.isArchived(t) && TrailService.isInspectable(t));
+      const list = inspected.filter(t => at(t))
         .sort((a, b) => (a.number || 0) - (b.number || 0) || String(a.name).localeCompare(String(b.name)))
-        .map(t => ({ id: t.id, label: (t.number ? t.number + ' · ' : '') + (t.name || t.id), x: ox + t.coordinates.left * s, y: oy + t.coordinates.top * s, url: absUrl('pages/inspection-trail-report.html') + '?trail=' + encodeURIComponent(t.id) }));
+        .map(t => ({ id: t.id, label: (t.number ? t.number + ' · ' : '') + (t.name || t.id), x: ox + at(t).left * s, y: oy + at(t).top * s, url: absUrl('pages/inspection-trail-report.html') + '?trail=' + encodeURIComponent(t.id) }));
       if ($('qs-shelters').checked && kind === 'uphill') {
-        window.__shelters.filter(h => hasPos(h) && !h.archived).forEach(h => list.push({ id: h.id, label: '🏠 ' + (h.name || h.id), x: ox + h.coordinates.left * s, y: oy + h.coordinates.top * s, url: absUrl('pages/inspection-shelter-report.html') + '?shelter=' + encodeURIComponent(h.id) }));
+        window.__shelters.filter(h => at(h) && !h.archived).forEach(h => list.push({ id: h.id, label: '🏠 ' + (h.name || h.id), x: ox + at(h).left * s, y: oy + at(h).top * s, url: absUrl('pages/inspection-shelter-report.html') + '?shelter=' + encodeURIComponent(h.id) }));
       }
-      const noPos = window.__trails.filter(t => TrailService.kindOf(t) === kind && !TrailService.isArchived(t) && !hasPos(t)).length;
+      const noPos = inspected.filter(t => !at(t)).length;
 
       // ---- placing the codes: in the white margins around the map (they never hide what is printed on the map), each one joined to its trail by a line ----
       const box = q + 3, boxH = box + 3.6, GAP = 1.5;

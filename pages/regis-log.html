@@ -141,7 +141,7 @@
         : '—';
       return `<tr data-id="${esc(l.id)}">
         <td data-label="Date"><strong>${esc(d ? d.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' }) : '')}</strong> <span class="lg-sub">${esc(d ? d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : '')}</span></td>
-        <td data-label="Sentier"><strong>${esc(l.trailNumber != null && l.trailNumber !== '' ? l.trailNumber + ' · ' : '')}${esc(l.trailName || l.trailId)}</strong>${l.sectorName ? `<span class="lg-sub">${esc(l.sectorName)}</span>` : ''}</td>
+        <td data-label="Sentier"><strong>${esc(l.trailNumber != null && l.trailNumber !== '' ? l.trailNumber + ' · ' : '')}${esc(l.trailName || l.trailId)}</strong>${l.shift ? ` <span class="lg-sub">${l.shift === 'night' ? '🌙 Nuit' : '🚶 Pédestre'}</span>` : ''}${l.sectorName ? `<span class="lg-sub">${esc(l.sectorName)}</span>` : ''}</td>
         <td data-label="Changement">${change}</td>
         <td data-label="Comment">${esc(how)}</td>
         <td data-label="Application">${esc(APP_WORD[l.app] || l.app || '')}</td>

@@ -126,6 +126,11 @@ const APP_CONFIG = {
     'ski-downhill':     { name: 'Ski - Descente (statut)', icon: '🎿', image: 'assets/map/Ski-Downhill_Map_web.jpg',                       width: 1670, height: 736 },
     // Ski-Downhill_Geolocalisation-map_web.jpg is Ski-Downhill_Geolocalisation-map.png (same 1404 x 932 px) as a lighter JPG.
     'ski-downhill-geo': { name: 'Ski - Descente (géolocalisation)', icon: '📍', image: 'assets/map/Ski-Downhill_Geolocalisation-map_web.jpg', width: 1404, height: 932 },
+    // The NEW uphill status map: day on the left half, night on the right half (from assets-source/map/Carte-rando-alpine-2025-26.png). The day
+    // map is the left half alone (the same pixels, so a day position is the same on both): the inspection app and the QR sheet use it.
+    // In use once a system admin switches to it (Administration > Sentiers, Firestore config/uphill_map); until then 'ski' above.
+    'ski-rando':        { name: 'Ski - Montée (jour et nuit)', icon: '⛷️', image: 'assets/map/Ski-Rando_JourNuit_web.jpg',                 width: 2400, height: 1204, statusOnly: true },   // statusOnly: no GPS calibration
+    'ski-rando-jour':   { name: 'Ski - Montée (jour)',     icon: '☀️', image: 'assets/map/Ski-Rando_Jour_web.jpg',                         width: 1200, height: 1204, statusOnly: true },
     // The illustrated map (Bike_Map.jpg, not to scale) resized to 1600 px wide
     'bike':             { name: 'Vélo (statut)',            icon: '🚵', image: 'assets/map/Bike_Map_web.jpg',                             width: 1600, height: 919 },
     'bike-geo':         { name: 'Vélo (géolocalisation)',   icon: '📍', image: 'assets/map/Bike_Geolocalisation_Map_web.jpg',              width: 1600, height: 919 }

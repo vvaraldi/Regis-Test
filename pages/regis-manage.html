@@ -95,6 +95,14 @@
     .rg-status--unknown { background: #6b7280; }
     /* open but not fully: orange here (the public page shows it green), so the manager remembers to update it once fully open */
     .rg-status--progressive { background: #f59e0b; }
+    /* uphill trails with several statuses: one column each, always in the same place - night (LEFT of the day), day, pedestrian.
+       The night circle has a thick dark blue ring; the pedestrian one is a square. */
+    .rg-cols { display: grid; grid-auto-flow: column; grid-auto-columns: 2.4rem; justify-items: center; align-items: center; }
+    .rg-status--night, .rg-dot--night { border: 4px solid #0b2a6f; }
+    .rg-status--night { width: 1.45rem; height: 1.45rem; }
+    .rg-status--foot, .rg-dot--foot { border-radius: 4px; }
+    .rg-shiftset { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.9rem; font-size: 0.85rem; }
+    .rg-shiftset:first-child { margin-left: 0; }
     .rg-mode { font-size: 0.72rem; line-height: 1.2; border-radius: 999px; padding: 0.05rem 0.5rem; white-space: nowrap; }
     .rg-mode--groomed { background: rgba(22,163,74,0.14); color: #166534; }
     .rg-mode--ungroomed { border: 1px solid var(--theme-border); color: var(--theme-text-secondary); }
@@ -346,7 +354,9 @@
       list.forEach(n => {
         const o = before.get(n.id);
         if (!o) { changes.push(n.name + ' (nouveau)'); changedIds.push(n.id); return; }
+        const moved = ['night', 'foot'].find(s => TrailService.shiftStatus(o, s) !== TrailService.shiftStatus(n, s) && TrailService.shiftStatus(n, s) !== null);
         if (statusOf(o) !== statusOf(n) || detailKey(o) !== detailKey(n)) { changes.push(n.name + ' (' + TrailService.statusWord(n).toLowerCase() + ')'); changedIds.push(n.id); }
+        else if (moved) { changes.push(n.name + ' (' + TrailService.shiftOf(moved).label.toLowerCase() + ' : ' + TrailService.statusText(TrailService.shiftStatus(n, moved)).toLowerCase() + ')'); changedIds.push(n.id); }
         else if (recKey(o) !== recKey(n)) { const k = recKey(n); changes.push(n.name + ' (' + (k ? 'recommandation ' + (k === 'open' ? 'd\'ouvrir' : 'de fermer') : 'recommandation traitée') + ')'); changedIds.push(n.id); }
       });
       trails = list;
@@ -484,20 +494,34 @@
     }
 
     // ---- drawing ----
-    const countOf = list => ({
-      open: list.filter(t => statusOf(t) === 'open').length,
-      closed: list.filter(t => statusOf(t) === 'closed').length,
-      unknown: list.filter(t => statusOf(t) === 'unknown').length,
-      progressive: list.filter(t => TrailService.openModeOf(t) === 'progressive').length,   // open, but not fully (counted in `open` too)
-      reco: list.filter(t => recOf(t)).length
-    });
+    // open / closed / unknown are the DAY statuses (a night-only trail has none); `night` counts the night ones apart
+    const countOf = list => {
+      const day = list.filter(t => TrailService.hasShift(t, 'day')), night = list.filter(t => TrailService.hasShift(t, 'night'));
+      return {
+        open: day.filter(t => statusOf(t) === 'open').length,
+        closed: day.filter(t => statusOf(t) === 'closed').length,
+        unknown: day.filter(t => statusOf(t) === 'unknown').length,
+        progressive: day.filter(t => TrailService.openModeOf(t) === 'progressive').length,   // open, but not fully (counted in `open` too)
+        night: { open: night.filter(t => TrailService.shiftStatus(t, 'night') === 'open').length, total: night.length },
+        reco: list.filter(t => recOf(t)).length
+      };
+    };
     function countsHtml(c) {
       return `<span class="rg-count rg-count--open"><strong>${c.open}</strong> ouverts</span>`
         + (c.progressive ? `<span class="rg-count rg-count--prog">dont <strong>${c.progressive}</strong> en ouverture progressive</span>` : '')
         + `<span class="rg-count rg-count--closed"><strong>${c.closed}</strong> fermés</span>`
         + (c.unknown ? `<span class="rg-count"><strong>${c.unknown}</strong> inconnus</span>` : '')
+        + (c.night.total ? `<span class="rg-count">🌙 <strong>${c.night.open}</strong> / ${c.night.total} ouverts la nuit</span>` : '')
         + `<span class="rg-count rg-count--reco"><strong>${c.reco}</strong> recommandation${c.reco > 1 ? 's' : ''} à traiter</span>`;
     }
+
+    /** The status columns of the Montées: night, day, pedestrian - those at least one uphill trail has. Day only = the page as before. */
+    const uphillShifts = () => TrailService.shiftsOf(trails.filter(t => TrailService.kindOf(t) === 'uphill'));
+    const shiftColumns = t => {
+      if (TrailService.kindOf(t) !== 'uphill') return null;
+      const columns = uphillShifts();
+      return columns.length > 1 || (columns.length === 1 && columns[0].id !== 'day') ? columns : null;
+    };
 
     // The groups of the page: Montées (all the width) on top, Descentes (a box per sector, three per line) in the middle, Remontées
     // (all the width) at the bottom; the bike activity has its trails only. `wide` groups lay the rows of a box side by side.
@@ -521,7 +545,7 @@
         const when = toDate(rec.at) || (insp && toDate(insp.date));
         const detail = [when ? `inspection du ${day(when)}` : '', rec.condition ? TrailService.conditionText(rec.condition) : '', rec.issueCount ? nProblems(rec.issueCount) : ''].filter(Boolean).join(' · ');
         note = `<span class="rg-note rg-note--reco">${asLink((rec.status === 'open' ? '<span class="rg-up">▲ Recommandation : ouvrir</span>' : '<span class="rg-down">▼ Recommandation : fermer</span>') + (detail ? ' (' + esc(detail) + ')' : ''))}</span>`;
-      } else if (!isLift) {
+      } else if (!isLift && TrailService.isInspectable(t)) {
         if (!insp) {
           note = '<span class="rg-note">Pas d\'inspection cette saison</span>';
         } else {
@@ -545,12 +569,31 @@
       const over = !!t.overridden;   // its activity is closed temporarily: this is the state underneath, the public sees "closed"
       const dotTitle = (hasWindow ? `${word} - cliquer pour changer l'état` : `${STATUS_WORD[status]} - cliquer pour ${status === 'open' ? 'fermer' : 'ouvrir'}`) + (over ? ' (fermé temporairement : le public voit fermé)' : '');
       const publicTag = over ? '<span class="rg-public" title="Fermeture temporaire : le public voit ce sentier fermé">public : fermé</span>' : '';
+      const dayButton = `<button type="button" class="rg-status rg-status--${dotClass}" data-act="${hasWindow ? 'state' : 'toggle'}" data-id="${esc(t.id)}" title="${esc(dotTitle)}" aria-label="${esc(dotTitle)}"${hasWindow ? ' aria-haspopup="dialog"' : ''}></button>`;
+      // an uphill trail with several statuses: one click on each switches it
+      const columns = shiftColumns(t);
+      const shiftButton = shift => {
+        const value = TrailService.shiftStatus(t, shift.id);
+        if (value === null) return '<span></span>';
+        const title = `${shift.label} : ${STATUS_WORD[value]} - cliquer pour ${value === 'open' ? 'fermer' : 'ouvrir'}` + (over && shift.id !== 'foot' ? ' (fermé temporairement : le public voit fermé)' : '');
+        const extra = shift.id === 'day' ? '' : ` rg-status--${shift.id}`;
+        return `<button type="button" class="rg-status rg-status--${value}${extra}" data-act="toggle" data-shift="${shift.id}" data-id="${esc(t.id)}" title="${esc(title)}" aria-label="${esc((t.name || t.id) + ' - ' + title)}"></button>`;
+      };
+      const statusCell = columns ? `<span class="rg-cols">${columns.map(shiftButton).join('')}</span>` : dayButton;
+      const number = columns && (t.number == null || t.number === '') ? '' : TrailService.markerLabel(t);
       return `<div class="rg-row${rec ? ' rg-row--reco' : ''}${over ? ' rg-row--under' : ''}" data-id="${esc(t.id)}">
-        <span class="rg-num">${esc(TrailService.markerLabel(t))}</span>
+        <span class="rg-num">${esc(number)}</span>
         <span class="rg-main"><span class="rg-name">${esc(t.name || t.id)}</span>${publicTag}${codeHtml(t)}${modeTag}${note}${commentHtml}</span>
         ${arrow}
-        <button type="button" class="rg-status rg-status--${dotClass}" data-act="${hasWindow ? 'state' : 'toggle'}" data-id="${esc(t.id)}" title="${esc(dotTitle)}" aria-label="${esc(dotTitle)}"${hasWindow ? ' aria-haspopup="dialog"' : ''}></button>
+        ${statusCell}
       </div>`;
+    }
+    /** The close / open buttons of a box of uphill trails: one pair per status the box has, in the order of the columns */
+    function shiftDotsHtml(what, sectorId, groupId, list) {
+      return '<span>' + TrailService.shiftsOf(list).map(shift => `<span class="rg-shiftset">${shift.icon}` + ['closed', 'open'].map(s => {
+        const label = `${s === 'open' ? 'Ouvrir' : 'Fermer'} tout (${shift.label.toLowerCase()}) : ${what}`;
+        return `<button type="button" class="rg-dot rg-dot--${s}${shift.id === 'day' ? '' : ' rg-dot--' + shift.id}" data-act="sector-${s}" data-shift="${shift.id}" data-sector="${esc(sectorId)}" data-group="${esc(groupId)}" title="${esc(label)}" aria-label="${esc(label)}"></button>`;
+      }).join('') + '</span>').join('') + '</span>';
     }
     /** The two round buttons (close all, open all) of a sector box, or of one of its sub-groups (type) */
     function dotsHtml(what, sectorId, groupId, type) {
@@ -601,11 +644,16 @@
         if (!boxes.length) return '';
         return `<div class="rg-group-block" data-group="${esc(g.id)}">${groupDefs().length > 1 ? `<h2 class="rg-group-block__title">${esc(g.title)}</h2>` : ''}<div class="rg-grid${g.wide ? ' rg-grid--wide' : ''}">`
           + boxes.map(b => {
-            const c = countOf(boxTrails(g.id, b.id));   // a box's buttons act on all of it, even when filtered
+            const all = boxTrails(g.id, b.id);
+            const c = countOf(all);   // a box's buttons act on all of it, even when filtered
+            const shifted = g.id === 'uphill' && uphillShifts().some(s => s.id !== 'day');
+            const meta = shifted
+              ? TrailService.shiftsOf(all).map(s => { const l = all.filter(t => TrailService.hasShift(t, s.id)); return `${s.icon} ${l.filter(t => TrailService.shiftStatus(t, s.id) === 'open').length} / ${l.length}`; }).join(' · ') + ' ouverts'
+              : `${c.open} / ${c.open + c.closed + c.unknown} ouverts`;
             return `<div class="section-card rg-sector${folded.has(g.id + '|' + b.id) ? ' is-folded' : ''}" data-sector="${esc(b.id)}" data-group="${esc(g.id)}">
               <div class="section-card__header rg-sector__head">
-                <h3 class="rg-sector__title"><button type="button" class="rg-fold" data-act="fold" data-sector="${esc(b.id)}" data-group="${esc(g.id)}" aria-expanded="${folded.has(g.id + '|' + b.id) ? 'false' : 'true'}" title="${folded.has(g.id + '|' + b.id) ? 'Déplier' : 'Replier'}">${folded.has(g.id + '|' + b.id) ? '▸' : '▾'}</button>${esc(b.name)}<span class="rg-sector__meta">${c.open} / ${c.open + c.closed + c.unknown} ouverts${c.reco ? ' · ▲▼ ' + c.reco : ''}</span></h3>
-                ${g.byType ? '' : dotsHtml(`${b.name} (${g.title})`, b.id, g.id)}
+                <h3 class="rg-sector__title"><button type="button" class="rg-fold" data-act="fold" data-sector="${esc(b.id)}" data-group="${esc(g.id)}" aria-expanded="${folded.has(g.id + '|' + b.id) ? 'false' : 'true'}" title="${folded.has(g.id + '|' + b.id) ? 'Déplier' : 'Replier'}">${folded.has(g.id + '|' + b.id) ? '▸' : '▾'}</button>${esc(b.name)}<span class="rg-sector__meta">${meta}${c.reco ? ' · ▲▼ ' + c.reco : ''}</span></h3>
+                ${g.byType ? '' : (shifted ? shiftDotsHtml(`${b.name} (${g.title})`, b.id, g.id, all) : dotsHtml(`${b.name} (${g.title})`, b.id, g.id))}
               </div>
               <div class="section-card__body">${boxBodyHtml(b.list, g, b)}</div>
             </div>`;
@@ -653,9 +701,16 @@
     /** Applies a change to the trails kept in memory (the page does not wait for the next reading) */
     // what Régis gère opens is groomed unless the manager says otherwise (pistes only; sous-bois and parcs have no such state)
     const openModeFor = t => TrailService.hasOpenModes(t) ? 'groomed' : null;
-    function applyLocal(list, status) {
+    function applyLocal(list, status, shift) {
       list.forEach(t => {
+        // under a temporary closure the state underneath follows too: the next change (the night after the day) is written from it
+        if (shift !== 'day') {
+          t[TrailService.shiftOf(shift).field] = status;
+          if (shift === 'night' && t.underlying) t.underlying = Object.assign({}, t.underlying, { statusNight: status });
+          return;
+        }
         if (statusOf(t) === status) return;
+        if (t.underlying) t.underlying = Object.assign({}, t.underlying, { status, openMode: status === 'open' ? openModeFor(t) : null, note: null });
         t.status = status;
         t.openMode = status === 'open' ? openModeFor(t) : null;   // a new status ends the sub-state and the comment (as StatusService.change does)
         t.note = null;
@@ -664,11 +719,16 @@
         if (rec && rec.status === status) t.recommendation = null;
       });
     }
-    function changeTrails(list, status, mode, scope, reason) {
+    const changeOne = async (list, status, mode, scope, reason, shift) => {
+      const mine = list.filter(t => TrailService.hasShift(t, shift));   // a night-only trail has no day status to change, and the other way round
+      const result = await StatusService.change(db, firebase, mine, status, Object.assign(context(mode, scope, reason), { openModeFor, shift }));
+      applyLocal(mine, status, shift);
+      return result;
+    };
+    /** shifts: which statuses ('day' when not said) */
+    function changeTrails(list, status, mode, scope, reason, shifts) {
       return run(async () => {
-        const result = await StatusService.change(db, firebase, list, status, Object.assign(context(mode, scope, reason), { openModeFor }));
-        applyLocal(list, status);
-        return result;
+        for (const shift of shifts || ['day']) await changeOne(list, status, mode, scope, reason, shift);
       });
     }
 
@@ -712,7 +772,9 @@
       if (act === 'state' && trail) {
         openState(trail.id);
       } else if (act === 'toggle' && trail) {
-        changeTrails([trail], statusOf(trail) === 'open' ? 'closed' : 'open', 'individual', null);
+        const shift = btn.dataset.shift || 'day';
+        const now = shift === 'day' ? statusOf(trail) : TrailService.shiftStatus(trail, shift);
+        changeTrails([trail], now === 'open' ? 'closed' : 'open', 'individual', null, '', [shift]);
       } else if (act === 'ignore' && trail) {
         run(async () => {
           await StatusService.ignore(db, firebase, trail, context('individual', null));
@@ -730,13 +792,14 @@
           if (!n) { showMessage(allAlready(type, name, status), 'info', 4000); return; }
           if (!confirm(batchQuestion(type, name, status, n))) return;
         }
-        changeTrails(list, status, 'sector', type ? `${name} · ${TYPE_WORDS[type].title}` : name, status === 'open' ? 'Secteur ouvert en batch' : 'Secteur fermé en batch');
+        changeTrails(list, status, 'sector', type ? `${name} · ${TYPE_WORDS[type].title}` : name, status === 'open' ? 'Secteur ouvert en batch' : 'Secteur fermé en batch', [btn.dataset.shift || 'day']);
       }
     }
     function mountainAll(status) {
       const word = status === 'open' ? 'ouvrir' : 'fermer';
-      if (!confirm(`Voulez-vous vraiment ${word} toute la montagne (${trails.length} pistes, montées et remontées) ?`)) return;
-      changeTrails(trails, status, 'mountain', null, status === 'open' ? 'Montagne ouverte en batch' : 'Montagne fermée en batch');
+      const night = trails.some(t => TrailService.hasShift(t, 'night')), foot = trails.some(t => TrailService.hasShift(t, 'foot'));
+      if (!confirm(`Voulez-vous vraiment ${word} toute la montagne (${trails.length} pistes, montées et remontées) ?${night ? '\n\nJour et nuit.' : ''}${foot ? ' Le statut pédestre ne change pas.' : ''}`)) return;
+      changeTrails(trails, status, 'mountain', null, status === 'open' ? 'Montagne ouverte en batch' : 'Montagne fermée en batch', night ? ['day', 'night'] : ['day']);
     }
 
     function initRegis() {

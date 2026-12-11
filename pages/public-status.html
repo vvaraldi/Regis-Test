@@ -132,7 +132,7 @@
       trails = currentKind ? rawTrails.filter(t => TrailService.kindOf(t) === currentKind) : rawTrails;
       const sorted = [...trails].sort((a, b) => a.id.localeCompare(b.id, 'fr', { numeric: true }));
 
-      markers.draw(sorted, mapSize);
+      markers.draw(isDayNight() ? TrailService.dayNightMarkers(sorted) : sorted, mapSize);
       el('legend-progressive').hidden = currentKind !== 'downhill';
       renderLastUpdate(sorted);
       renderStats();
@@ -204,14 +204,27 @@
       }));
     }
 
+    // the new uphill map (day | night side by side): the public file says when it is switched on
+    let uphillDayNight = false;
+    let shownMap = null;
+    const isDayNight = () => uphillDayNight && currentKind === 'uphill';
+    function showMap() {
+      const id = isDayNight() ? 'ski-rando' : TrailService.mapIdOf(currentKind);
+      if (id === shownMap) return;
+      shownMap = id;
+      mapSize = null;
+      el('map-wrapper').classList.toggle('ps-map__wrapper--daynight', isDayNight());
+      document.querySelector('.ps-main').classList.toggle('ps-main--wide', isDayNight());
+      MapService.showImage(el('map-image'), id);
+    }
+
     function switchKind(kind) {
       if (kind === currentKind) return;
       currentKind = kind;
       markers.unpin();
       renderKindToggle();
       updateTitle();
-      mapSize = null;
-      MapService.showImage(el('map-image'), TrailService.mapIdOf(currentKind));
+      showMap();
       render();
     }
 
@@ -270,7 +283,9 @@
       // The season's activity only, every inspected kind together (render() then keeps currentKind's)
       allTrails = snapshot.trails.filter(t => Network.matches(t) && t.archived !== true);
       allSectors = snapshot.sectors || [];
-      rawTrails = allTrails.filter(t => TrailService.isActive(t));
+      rawTrails = allTrails.filter(t => TrailService.isInspected(t));   // the uphill corridors too, inspected or not
+      uphillDayNight = snapshot.uphillMap === 'day-night';
+      showMap();
       lastWeather = snapshot.weather;
       if (snapshot.generatedAt) {
         el('data-checked').textContent = formatDateTime(snapshot.generatedAt);
@@ -333,6 +348,8 @@
       await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js');
       await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js');
       if (!firebase.apps.length) firebase.initializeApp(APP_CONFIG.firebase);
+      uphillDayNight = await TrailService.loadUphillMap(firebase.firestore());
+      TrailService.useNewUphillMap(false);   // this page picks the two-half map itself (showMap)
 
       // Live updates: a status change made by a patroller shows up without a refresh
       firebase.firestore().collection('trails').onSnapshot(snapshot => {
@@ -344,7 +361,8 @@
         }
         // The season's activity only, every inspected kind together (render() then keeps currentKind's)
         allTrails = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(t => Network.matches(t) && t.archived !== true);
-        rawTrails = allTrails.filter(t => TrailService.isActive(t));
+        rawTrails = allTrails.filter(t => TrailService.isInspected(t));
+        showMap();
         el('loading').hidden = true;
         el('error').hidden = true;
         render();
@@ -388,7 +406,7 @@
       const network = APP_CONFIG.networks[Network.usePublic()];
       currentKind = (network.inspectionKinds || [])[0] || null;
       updateTitle();
-      MapService.showImage(el('map-image'), TrailService.mapIdOf(currentKind));
+      if (currentKind !== 'uphill') showMap();   // the uphill map waits for the data: it says which of the two is in use
       renderSeasonToggle();
       renderKindToggle();
 

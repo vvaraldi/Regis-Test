@@ -71,6 +71,37 @@ const StatusListView = (() => {
       + `<div class="pl-wide"><div class="pl-wide__grid">${rows.map(t => rowHtml(t, single ? null : (sectorOf(t, sectors) || {}).name, options)).join('')}</div></div></section>`;
   }
 
+  // ---- the uphill trails when some have a night or a pedestrian status: a box per sector, one column per status (day, night, pedestrian) ----
+  const COLUMNS = ['day', 'night', 'foot'];
+
+  function shiftCell(t, shift) {
+    const status = TrailService.shiftStatus(t, shift);
+    if (status === null) return '<span class="pl-shift">–</span>';
+    const label = `${TrailService.shiftOf(shift).label} : ${TrailService.statusText(status)}`;
+    return `<span class="pl-shift" data-shift="${shift}"><i class="pl-dot pl-dot--${status}" role="img" aria-label="${esc(label)}" title="${esc(label)}"></i></span>`;
+  }
+
+  function shiftRowHtml(t, columns, options) {
+    const diff = TrailService.difficultyOf(t) ? TrailService.difficultyLabel(TrailService.difficultyOf(t)) : '';
+    const note = TrailService.noteOf(t);
+    const extra = options && options.noteFor ? options.noteFor(t) : '';
+    const number = t.number != null && t.number !== '' ? String(t.number) : '';
+    return `<div class="pl-row pl-row--shifts" style="--pl-cols: ${columns.length}"><span class="pl-num">${esc(number)}</span>`
+      + `<span class="pl-name">${esc(t.name || t.id)}${diff ? `<small>${esc(diff)}</small>` : ''}${note ? `<span class="pl-note">${esc(note)}</span>` : ''}${extra ? `<span class="pl-note pl-note--extra">${esc(extra)}</span>` : ''}</span>`
+      + columns.map(c => shiftCell(t, c)).join('') + '</div>';
+  }
+
+  function uphillShiftsHtml(list, sectors, options) {
+    const columns = COLUMNS.filter(c => list.some(t => TrailService.hasShift(t, c)));
+    const blocks = sortedSectors(sectors).map(s => ({ name: s.name, list: list.filter(t => (sectorOf(t, sectors) || {}).id === s.id) }));
+    blocks.push({ name: 'Autres', list: list.filter(t => !sectorOf(t, sectors)) });
+    const count = c => { const l = list.filter(t => TrailService.hasShift(t, c)); return `${TrailService.shiftOf(c).label} : ${l.filter(t => TrailService.shiftStatus(t, c) === 'open').length} / ${l.length}`; };
+    const head = `<div class="pl-row pl-row--shifts pl-row--head" style="--pl-cols: ${columns.length}"><span></span><span></span>${columns.map(c => `<span class="pl-shift">${TrailService.shiftOf(c).icon} ${TrailService.shiftOf(c).label}</span>`).join('')}</div>`;
+    return `<section class="pl-part" data-part="Montées"><h2 class="pl-part__title">Montées <span class="pl-sector__count">${columns.map(count).join(' · ')} ouverts</span></h2><div class="pl-sectors">`
+      + blocks.filter(b => b.list.length).map(b => `<section class="pl-sector"><div class="pl-sector__head"><h3 class="pl-sector__title">${esc(b.name)}</h3></div>${head}${b.list.slice().sort(TrailService.compare).map(t => shiftRowHtml(t, columns, options)).join('')}</section>`).join('')
+      + '</div></section>';
+  }
+
   function html(trails, sectors, options) {
     const list = trails || [], secs = sectors || [];
     const kind = t => TrailService.kindOf(t);
@@ -82,7 +113,7 @@ const StatusListView = (() => {
     const downhill = list.filter(t => kind(t) !== 'lift' && kind(t) !== 'uphill');
     return widePartHtml('Remontées', lifts, secs, options)
       + (downhill.length ? `<section class="pl-part" data-part="Descentes"><h2 class="pl-part__title">Descentes</h2><div class="pl-sectors">${boxesHtml(downhill, 'Autres', secs, options)}</div></section>` : '')
-      + widePartHtml('Montées', uphill, secs, options);
+      + (uphill.some(t => TrailService.hasShift(t, 'night') || TrailService.hasShift(t, 'foot')) ? uphillShiftsHtml(uphill, secs, options) : widePartHtml('Montées', uphill, secs, options));
   }
 
   // From the top: the lifts (all the width), the descents by sector (3 or 4 boxes per line on a wide screen, fewer on a smaller one,
@@ -111,6 +142,13 @@ const StatusListView = (() => {
     .pl-pill--closed { background: #ef4444; }
     .pl-pill--unknown { background: #6b7280; }
     .pl-pill--progressive { background: #f59e0b; color: #1f2937; }
+    .pl-row--shifts { grid-template-columns: 25px minmax(0, 1fr) repeat(var(--pl-cols), 4.2rem); }
+    .pl-row--head { font-size: 0.72rem; color: var(--theme-text-light); padding: 0.1rem 0; }
+    .pl-shift { text-align: center; color: var(--theme-text-light); }
+    .pl-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; }
+    .pl-dot--open { background: #10b981; }
+    .pl-dot--closed { background: #ef4444; }
+    .pl-dot--unknown { background: #6b7280; }
     @media (max-width: 760px) {
       .pl-sectors, .pl-wide__grid { grid-template-columns: 1fr; }
     }`;

@@ -41,7 +41,82 @@ const TrailService = (function () {
     return withIcon ? `${d.icon} ${d.label}` : d.label;
   }
 
-  /** Is this trail inspected (and shown on the public status page) in the given activity? */
+  // ---- UPHILL trails: up to three statuses (night, day, pedestrian), each ticked in Administration > Sentiers -----------------------------
+  // trails/{id}.hasDay (absent = yes) -> `status`; hasNight -> `statusNight`; hasFoot -> `statusFoot`; inspect (absent = yes, day trails only).
+  // The order of SHIFTS is the order of the columns of Régis gère: the night is LEFT of the day. Every other kind has the day status only.
+  const SHIFTS = [
+    { id: 'night', field: 'statusNight', label: 'Nuit', icon: '🌙' },
+    { id: 'day', field: 'status', label: 'Jour', icon: '☀️' },
+    { id: 'foot', field: 'statusFoot', label: 'Pédestre', icon: '🚶' }
+  ];
+  const shiftOf = id => SHIFTS.find(s => s.id === id) || SHIFTS[1];
+
+  function hasShift(trail, id) {
+    if (!trail) return false;
+    if (kindOf(trail) !== 'uphill') return id === 'day';
+    if (id === 'day') return trail.hasDay !== false;
+    return (id === 'night' && trail.hasNight === true) || (id === 'foot' && trail.hasFoot === true);
+  }
+
+  /** 'open' | 'closed' | 'unknown', or null when the trail has no such status */
+  function shiftStatus(trail, id) {
+    if (!hasShift(trail, id)) return null;
+    const v = trail[shiftOf(id).field];
+    return v === 'open' || v === 'closed' ? v : 'unknown';
+  }
+
+  /** The shifts that at least one of these trails has, in column order */
+  function shiftsOf(trails) {
+    return SHIFTS.filter(s => (trails || []).some(t => hasShift(t, s.id)));
+  }
+
+  /** Can it be inspected? An uphill trail only when it has a day status and "À inspecter" is not unticked. Every other kind: yes. */
+  function isInspectable(trail) {
+    return kindOf(trail) !== 'uphill' || (trail.hasDay !== false && trail.inspect !== false);
+  }
+
+  // ---- the new uphill map (day | night), once a system admin switched to it: config/uphill_map { newMap: true } ----
+  let newUphillMap = false;
+  const useNewUphillMap = on => { newUphillMap = on === true; };
+  const isNewUphillMap = () => newUphillMap;
+  /** Reads the switch (signed-in pages; the public pages get it from the public file). Cannot be read = the old map. */
+  async function loadUphillMap(db) {
+    try {
+      const snap = await db.collection('config').doc('uphill_map').get();
+      useNewUphillMap(!!snap.exists && snap.data().newMap === true);
+    } catch (e) {
+      console.warn('The uphill map setting cannot be read: the old map is used.', e);
+    }
+    return newUphillMap;
+  }
+
+  /** Where an uphill trail (or a shelter) is on the status map in use: mapPos.day on the new map, else `coordinates`. null when not placed. */
+  function coordinatesOf(item) {
+    const pos = newUphillMap && kindOf(item) === 'uphill' ? item && item.mapPos && item.mapPos.day : item && item.coordinates;
+    return pos && typeof pos.left === 'number' && typeof pos.top === 'number' ? pos : null;
+  }
+
+  /** The id of the activity's main status map (the one the shelters are on). */
+  function mainMapId(networkId) {
+    const id = networkId || Network.current();
+    return newUphillMap && id === 'ski' ? 'ski-rando-jour' : (APP_CONFIG.networks[id] || {}).map;
+  }
+
+  /**
+   * The markers of the new uphill map (both halves): for each trail one at mapPos.day with the day status and one at mapPos.night with
+   * the night status. Each is a copy of the trail whose `coordinates` and `status` are the marker's, so the marker drawing is unchanged.
+   */
+  function dayNightMarkers(trails) {
+    const out = [];
+    (trails || []).forEach(t => {
+      const pos = t.mapPos || {};
+      if (hasShift(t, 'day') && pos.day) out.push(Object.assign({}, t, { coordinates: pos.day, shift: 'day' }));
+      if (hasShift(t, 'night') && pos.night) out.push(Object.assign({}, t, { id: t.id + '~night', coordinates: pos.night, status: t.statusNight, openMode: null, shift: 'night' }));
+    });
+    return out;
+  }
+
+  /** Is this trail's kind inspected (and shown on the public status page) in the given activity? */
   function isInspected(trail, networkId) {
     const network = APP_CONFIG.networks[networkId || Network.current()];
     return !!network && network.inspectionKinds.includes(kindOf(trail));
@@ -53,16 +128,18 @@ const TrailService = (function () {
   }
 
   /**
-   * A trail that is part of the network today and is inspected: what the inspection apps and
-   * the public status page show. (Inspection history keeps archived trails: use isInspected.)
+   * A trail that is part of the network today and can be inspected: what the inspection apps
+   * show. (Inspection history keeps archived trails: use isInspected. The public pages show
+   * the uphill trails that are not inspected too: !isArchived && isInspected.)
    */
   function isActive(trail, networkId) {
-    return !isArchived(trail) && isInspected(trail, networkId);
+    return !isArchived(trail) && isInspected(trail, networkId) && isInspectable(trail);
   }
 
   /** The id of the map (APP_CONFIG.maps) that a kind of trail, or a trail, is placed on. */
   function mapIdOf(kindOrTrail) {
     const kind = typeof kindOrTrail === 'string' ? kindOrTrail : kindOf(kindOrTrail);
+    if (kind === 'uphill' && newUphillMap) return 'ski-rando-jour';
     return (APP_CONFIG.trailKinds[kind] || {}).map || null;
   }
 
@@ -178,7 +255,7 @@ const TrailService = (function () {
   function crewView(trail) {
     const u = trail && trail.underlying;
     if (!u || typeof u !== 'object') return trail;
-    return Object.assign({}, trail, { status: u.status, openMode: u.openMode || null, note: u.note || null, overridden: true, publicStatus: trail.status });
+    return Object.assign({}, trail, { status: u.status, openMode: u.openMode || null, note: u.note || null, overridden: true, publicStatus: trail.status }, u.statusNight ? { statusNight: u.statusNight } : {});
   }
 
   /** The comment left with the last status change of a trail (free text), '' when none */
@@ -235,6 +312,6 @@ const TrailService = (function () {
     return `${prefix}_${Math.max(0, ...used) + 1}`;
   }
 
-  return { kindOf, kindLabel, scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, crewView, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
+  return { SHIFTS, shiftOf, hasShift, shiftStatus, shiftsOf, isInspectable, useNewUphillMap, isNewUphillMap, loadUphillMap, coordinatesOf, mainMapId, dayNightMarkers, kindOf, kindLabel,scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, crewView, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
 })();
 window.TrailService = TrailService;

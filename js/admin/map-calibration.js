@@ -325,7 +325,7 @@ const MapCalibration = (function () {
   // ---- Start ----------------------------------------------------------------------------------------
   function init(uid) {
     userId = uid;
-    const ids = Object.keys(APP_CONFIG.maps);
+    const ids = Object.keys(APP_CONFIG.maps).filter(id => !APP_CONFIG.maps[id].statusOnly);
     $('cal-network').innerHTML = ids.map(id => `<option value="${id}">${APP_CONFIG.maps[id].icon} ${APP_CONFIG.maps[id].name}</option>`).join('');
 
     $('cal-network').addEventListener('change', event => {

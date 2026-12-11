@@ -10,7 +10,7 @@
  *
  * A change of state is described by an "entry" (what the function keeps in the queue):
  *   { trailId, name, number, sector, sectorName, trailKind ('downhill'|'uphill'|'lift'|'bike'), trailType ('piste'|'sousbois'|'parc'|null),
- *     from, to ('closed' | 'open' | 'open:groomed' | 'open:progressive'), note }
+ *     from, to ('closed' | 'open' | 'open:groomed' | 'open:progressive'), note, shift ('day' | 'night' | 'foot', uphill trails only) }
  * "open" alone is "Ouvert non damé" for a piste of a downhill sector, simply "Ouvert" for the others.
  */
 (function (root, factory) {
@@ -49,6 +49,7 @@
     if (entry.trailKind === 'lift' && !/^(remontée|tapis)/i.test(name)) label = (entry.liftType === 'tapis' ? 'Tapis magique ' : 'Remontée ') + label;
     if (entry.trailType === 'sousbois') label += ' (sous-bois)';
     if (entry.trailType === 'parc') label += ' (parc à neige)';
+    if (entry.shift) label += { night: ' (nuit)', foot: ' (pédestre)', day: ' (jour)' }[entry.shift] || '';   // uphill trails with several statuses
     return label;
   }
 

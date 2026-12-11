@@ -12,6 +12,10 @@
  *                             - always the OPPOSITE of the trail's status (an inspection that agrees with the status
  *                             clears it); a newer inspection replaces an older recommendation.
  *
+ * UPHILL trails also have a night and a pedestrian status (trails/{id}.statusNight, statusFoot; TrailService.SHIFTS). change() takes
+ * ctx.shift = 'night' | 'foot' for them: no recommendation, sub-state or comment there, and the log line carries `shift`. A line
+ * without `shift` is about the day status (`status`), as always.
+ *
  * trails/{id}.openMode, note   descents and lifts: the sub-state of an open piste or lift ('groomed' = Ouvert damé, 'progressive' = Ouverture
  *                             progressive, the only one of a lift; none = Ouvert (non damé); sous-bois and parc à neige have none) and a free comment
  *                             (<= 200 characters), both kept until the next change of status or of the window (a new status clears them).
@@ -135,6 +139,7 @@ const StatusService = (() => {
    */
   async function change(db, fb, trails, status, ctx) {
     if (status !== 'open' && status !== 'closed') throw new Error('Statut invalide.');
+    if (ctx.shift === 'night' || ctx.shift === 'foot') return changeShift(db, fb, trails, status, ctx);
     const todo = trails.filter(t => statusOf(t) !== status);
     const batchId = todo.length > 1 ? db.collection(LOG).doc().id : null;
     const accepted = [];   // the recommendations this change accepts: their inspections are told afterwards
@@ -145,7 +150,7 @@ const StatusService = (() => {
         const under = underOf(t);
         const mode = openedMode(t, status, ctx);
         // under a temporary closure the public still sees "closed": the change is made to the state underneath (no `lastUpdated`: nothing public changed)
-        const patch = under ? { underlying: { status, openMode: mode, note: null, closure: under.closure || null } } : { status, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
+        const patch = under ? { underlying: Object.assign({}, under, { status, openMode: mode, note: null, closure: under.closure || null }) } : { status, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
         if (rec && rec.status === status) accepted.push(rec);
         if (t.recommendation && (!rec || rec.status === status)) patch.recommendation = null;   // accepted (or stale)
         // a new status ends what described the old one: the sub-state ("Ouvert damé") and the comment
@@ -159,6 +164,32 @@ const StatusService = (() => {
       await batch.commit();
     }
     for (const rec of accepted) await markOutcome(db, fb, rec, 'accepted', ctx);
+    return { changed: todo.length, skipped: trails.length - todo.length };
+  }
+
+  const SHIFT_FIELD = { night: 'statusNight', foot: 'statusFoot' };
+  const shiftStatusOf = (trail, shift) => { const v = trail && trail[SHIFT_FIELD[shift]]; return v === 'open' || v === 'closed' ? v : 'unknown'; };
+
+  /**
+   * The night or pedestrian status of uphill trails (those that have it). Under a temporary closure the night status is closed for the
+   * public, so a change goes to the state underneath; the pedestrian status is never part of a closure.
+   */
+  async function changeShift(db, fb, trails, status, ctx) {
+    const shift = ctx.shift, field = SHIFT_FIELD[shift], has = shift === 'night' ? 'hasNight' : 'hasFoot';
+    const todo = trails.filter(t => t[has] === true && shiftStatusOf(t, shift) !== status);
+    const batchId = todo.length > 1 ? db.collection(LOG).doc().id : null;
+    for (let i = 0; i < todo.length; i += CHUNK) {
+      const batch = db.batch();
+      todo.slice(i, i + CHUNK).forEach(t => {
+        const under = shift === 'night' ? underOf(t) : null;
+        batch.update(db.collection('trails').doc(t.id), under ? { underlying: Object.assign({}, under, { statusNight: status }) }
+          : { [field]: status, lastUpdated: fb.firestore.FieldValue.serverTimestamp() });
+        const line = logLine(t, { action: 'status', from: shiftStatusOf(t, shift), to: status, shift, recommended: null, inspectionId: null, decision: null }, ctx, fb, batchId);
+        if (!under) { delete line.closure; delete line.closurePhase; }   // a pedestrian change is public even while the activity is closed
+        batch.set(db.collection(LOG).doc(), line);
+      });
+      await batch.commit();
+    }
     return { changed: todo.length, skipped: trails.length - todo.length };
   }
 
@@ -198,8 +229,8 @@ const StatusService = (() => {
     const rec = recommendationOf(trail);
     const accepts = !!rec && rec.status === status;
     const under = underOf(trail);
-    const patch = under ? { underlying: { status, openMode: mode, note: note || null, closure: under.closure || null } }
-      : { status, openMode: mode, note: note || null, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
+    const patch = under ? { underlying: Object.assign({}, under, { status, openMode: mode, note: note || null, closure: under.closure || null }) }
+      :{ status, openMode: mode, note: note || null, lastUpdated: fb.firestore.FieldValue.serverTimestamp() };
     if (trail.recommendation && (!rec || accepts)) patch.recommendation = null;
     const batch = db.batch();
     batch.update(db.collection('trails').doc(trail.id), patch);

@@ -8,6 +8,8 @@
  *   status 'closed' (what the PUBLIC sees: the public file reads this), openMode null, note = the reason typed (shown as the comment of the trail),
  *   underlying { status, openMode, note, closure }   the state it HAD, which it will get back (closure = the activity's id)
  * and a line of the status log (closure + closurePhase 'close') when the public state changes, i.e. for the trails that were open.
+ * An uphill trail with a night status gets it closed too (statusNight, kept in underlying.statusNight, its own line with shift 'night').
+ * The pedestrian status (statusFoot) is NOT part of a closure: hiking stays as it is.
  * While the closure lasts, Régis gère and Météo > Remontées work on `underlying` (StatusService does it, TrailService.crewView shows it): the crew can
  * still open or close a trail, a sector, the mountain - the public keeps seeing "closed" until the reopening.
  *
@@ -50,7 +52,8 @@ const ClosureService = (() => {
     const counts = { open: 0, progressive: 0, closed: 0 };
     held.forEach(t => {
       const u = under(t);
-      if (u.status === 'open') { counts.open++; if (u.openMode === 'progressive') counts.progressive++; } else counts.closed++;
+      const open = TrailService.hasShift(t, 'day') ? u.status === 'open' : u.statusNight === 'open';   // a night-only trail is counted on its night status
+      if (open) { counts.open++; if (u.openMode === 'progressive') counts.progressive++; } else counts.closed++;
     });
     const r = record || {};
     return { id, label: act.label, noun: act.noun, active: r.active === true, reason: r.reason || '', byName: r.byName || '', at: r.at || null, total: mine.length, under: held.length, counts };
@@ -87,15 +90,22 @@ const ClosureService = (() => {
       const batch = db.batch();
       todo.slice(i, i + CHUNK).forEach(t => {
         const status = StatusService.statusOf(t), mode = StatusService.openModeOf(t), note = TrailService.noteOf(t);
-        batch.update(db.collection('trails').doc(t.id), {
+        const night = TrailService.shiftStatus(t, 'night');   // null: no night status
+        const patch = {
           status: 'closed', openMode: null, note: why || null, lastUpdated: stamp,
           underlying: { status, openMode: mode || null, note: note || null, closure: id }
-        });
-        if (status === 'open') {   // the public sees a change only for what was open
+        };
+        if (night !== null) { patch.statusNight = 'closed'; patch.underlying.statusNight = night; }
+        batch.update(db.collection('trails').doc(t.id), patch);
+        if (status === 'open' && TrailService.hasShift(t, 'day')) {   // the public sees a change only for what was open
           openToClosed++;
           const fields = { action: 'status', from: 'open', to: 'closed', reason: why || CLOSE_NOTE, closure: id, closurePhase: 'close' };
           if (mode) fields.fromOpenMode = mode;
           batch.set(db.collection(StatusService.LOG).doc(), logLine(t, fields, c, fb, batchId));
+        }
+        if (night === 'open') {
+          openToClosed++;
+          batch.set(db.collection(StatusService.LOG).doc(), logLine(t, { action: 'status', from: 'open', to: 'closed', shift: 'night', reason: why || CLOSE_NOTE, closure: id, closurePhase: 'close' }, c, fb, batchId));
         }
       });
       await batch.commit();
@@ -123,16 +133,21 @@ const ClosureService = (() => {
         const u = under(t);
         const status = u.status === 'open' ? 'open' : 'closed';   // "unknown" comes back closed: the rules only know open and closed
         const mode = status === 'open' && (u.openMode === 'groomed' || u.openMode === 'progressive') ? u.openMode : null;
-        batch.update(db.collection('trails').doc(t.id), {
+        const patch = {
           status, openMode: mode, note: u.note || null, lastUpdated: stamp,
           underlying: fb.firestore.FieldValue.delete()
-        });
-        if (status === 'open') {
-          result.open++; if (mode === 'progressive') result.progressive++;
+        };
+        const night = u.statusNight ? (u.statusNight === 'open' ? 'open' : 'closed') : null;
+        if (night) patch.statusNight = night;
+        batch.update(db.collection('trails').doc(t.id), patch);
+        const day = TrailService.hasShift(t, 'day');
+        if (status === 'open' && day) {
           const fields = { action: 'status', from: 'closed', to: 'open', reason: REOPEN_NOTE, closure: id, closurePhase: 'open' };
           if (mode) fields.openMode = mode;
           batch.set(db.collection(StatusService.LOG).doc(), logLine(t, fields, c, fb, batchId));
-        } else result.closed++;
+        }
+        if (night === 'open') batch.set(db.collection(StatusService.LOG).doc(), logLine(t, { action: 'status', from: 'closed', to: 'open', shift: 'night', reason: REOPEN_NOTE, closure: id, closurePhase: 'open' }, c, fb, batchId));
+        if (day ? status === 'open' : night === 'open') { result.open++; if (mode === 'progressive') result.progressive++; } else result.closed++;
       });
       await batch.commit();
     }

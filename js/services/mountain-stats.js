@@ -1,8 +1,8 @@
 /**
  * MountainStats - the numbers at the top of the public page: how much of the mountain is open.
  * ============================================================================================
- *   MountainStats.compute(trails)   -> { surface: { open, total, percent }, piste, parc, sousbois, uphill, lift, magic }
- *                                       each of the last six is { open, total }; surface is in acres (open = the surface of the
+ *   MountainStats.compute(trails)   -> { surface: { open, total, percent }, piste, parc, sousbois, uphill, uphillNight, lift, magic }
+ *                                       each of the last seven is { open, total } (uphill = the day statuses, uphillNight = the night ones); surface is in acres (open = the surface of the
  *                                       open downhill trails, total = all of them) and percent is null while no surface is entered.
  *   MountainStats.html(stats)       -> the block the public list page draws ('' when the activity has none of these trails)
  *   MountainStats.injectStyles()    -> adds the small stylesheet that block needs (same idea as WeatherPublic)
@@ -19,6 +19,7 @@ const MountainStats = (() => {
   'use strict';
   const isOpen = t => TrailService.statusOf(t) === 'open';
   const tally = list => ({ open: list.filter(isOpen).length, total: list.length });
+  const shiftTally = (list, shift) => { const l = list.filter(t => TrailService.hasShift(t, shift)); return { open: l.filter(t => TrailService.shiftStatus(t, shift) === 'open').length, total: l.length }; };
   const acres = list => list.reduce((sum, t) => sum + TrailService.surfaceOf(t), 0);
 
   /** 0..100, whole number; never 0 while something is open and never 100 while something is still closed */
@@ -40,14 +41,16 @@ const MountainStats = (() => {
       piste: tally(type('piste')),
       parc: tally(type('parc')),
       sousbois: tally(type('sousbois')),
-      uphill: tally(of('uphill')),
+      // uphill trails: the day statuses, and the night ones counted apart (the pedestrian status is in the list only)
+      uphill: tally(of('uphill').filter(t => TrailService.hasShift(t, 'day'))),
+      uphillNight: shiftTally(of('uphill'), 'night'),
       lift: tally(lifts.filter(t => TrailService.liftTypeOf(t) === 'remontee')),
       magic: tally(lifts.filter(t => TrailService.liftTypeOf(t) === 'tapis'))
     };
   }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const TILES = [['piste', 'Pistes'], ['parc', 'Parc à neige'], ['sousbois', 'Sous-bois'], ['uphill', 'Montées'], ['lift', 'Remontées'], ['magic', 'Tapis magique']];
+  const TILES = [['piste', 'Pistes'], ['parc', 'Parc à neige'], ['sousbois', 'Sous-bois'], ['uphill', 'Montées'], ['uphillNight', 'Montées de nuit'], ['lift', 'Remontées'], ['magic', 'Tapis magique']];
 
   /** The block: the % of surface open (only when some surface is entered) and the open / total of each kind. Empty tiles are left out. */
   function html(stats) {
@@ -60,7 +63,7 @@ const MountainStats = (() => {
         + `<div class="mst-bar" role="img" aria-label="${s.percent} % de la surface skiable est ouverte"><i style="width:${s.percent}%"></i></div></div>`
       : '';
     return `<div class="mst">${surface}<div class="mst-grid">`
-      + tiles.map(([k, label]) => `<div class="mst-tile" data-stat="${k}"><div class="mst-label">${esc(label)}</div><div class="mst-count"><strong>${stats[k].open}</strong><span> / ${stats[k].total}</span></div></div>`).join('')
+      + tiles.map(([k, label]) => `<div class="mst-tile" data-stat="${k}"><div class="mst-label">${esc(k === 'uphill' && stats.uphillNight && stats.uphillNight.total ? 'Montées de jour' : label)}</div><div class="mst-count"><strong>${stats[k].open}</strong><span> / ${stats[k].total}</span></div></div>`).join('')
       + '</div></div>';
   }
 

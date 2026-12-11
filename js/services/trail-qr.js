@@ -57,11 +57,11 @@ const TrailQr = (() => {
     if (shelter) {
       if (!(config.features && config.features.shelters)) return refused(`Il n’y a pas d’abris pour l’activité « ${config.name} ».`);
       // shelters are shown on the views of the activity's main map only (ski: Montée)
-      const onMainMap = k => TrailService.mapIdOf(k) === config.map;
+      const onMainMap = k => TrailService.mapIdOf(k) === TrailService.mainMapId(target);
       kind = !switchNetwork && onMainMap(Kind.current()) ? Kind.current() : (kinds.find(onMainMap) || kinds[0]);
     } else {
       kind = TrailService.kindOf(record);
-      if (!kinds.includes(kind)) return refused('Ce code ne correspond pas à un sentier à inspecter.');
+      if (!kinds.includes(kind) || !TrailService.isInspectable(record)) return refused('Ce code ne correspond pas à un sentier à inspecter.');
     }
     const switchKind = kinds.length > 1 && (switchNetwork || Kind.current() !== kind);
     return { ok: true, target, network: switchNetwork ? target : null, kind: switchKind ? kind : null };

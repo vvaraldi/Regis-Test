@@ -30,9 +30,11 @@ const MountainAt = (() => {
 
   function reconstruct(trails, before, after, at) {
     const t = at instanceof Date ? at.getTime() : Number(at);
+    // one history per status: the day status (lines without `shift`), the night and the pedestrian ones
     const last = new Map(), first = new Map();
-    relevant(before).forEach(l => { if (ms(l.at) <= t) { const o = last.get(l.trailId); if (!o || ms(l.at) >= ms(o.at)) last.set(l.trailId, l); } });
-    relevant(after).forEach(l => { if (ms(l.at) > t) { const o = first.get(l.trailId); if (!o || ms(l.at) < ms(o.at)) first.set(l.trailId, l); } });
+    const key = l => l.trailId + (l.shift ? '|' + l.shift : '');
+    relevant(before).forEach(l => { if (ms(l.at) <= t) { const o = last.get(key(l)); if (!o || ms(l.at) >= ms(o.at)) last.set(key(l), l); } });
+    relevant(after).forEach(l => { if (ms(l.at) > t) { const o = first.get(key(l)); if (!o || ms(l.at) < ms(o.at)) first.set(key(l), l); } });
     const out = [];
     (trails || []).forEach(tr => {
       const created = ms(tr.createdAt);
@@ -55,6 +57,11 @@ const MountainAt = (() => {
         copy.note = '';
         copy.how = 'current';
       }
+      [['night', 'statusNight'], ['foot', 'statusFoot']].forEach(([shift, field]) => {
+        const sl = last.get(tr.id + '|' + shift), sf = first.get(tr.id + '|' + shift);
+        if (sl) copy[field] = clean(sl.to);
+        else if (sf) copy[field] = clean(sf.from);
+      });
       out.push(copy);
     });
     return out;

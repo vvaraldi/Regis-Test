@@ -380,7 +380,10 @@
     .trail-marker circle { fill: #64748b; stroke: #fff; stroke-width: 3; }
     .trail-marker text { fill: #fff; font-size: 10.5px; font-weight: 700; pointer-events: none; }
     .trail-marker--current circle { fill: #dc2626; }
-    .cal-map.is-placing .trail-marker { cursor: crosshair; }  </style>
+    .cal-map.is-placing .trail-marker { cursor: crosshair; }
+    .trail-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; margin-bottom: 0.2rem; cursor: pointer; }
+    #tr-uphill[hidden], #tr-newpos[hidden], #tr-oldpos[hidden], #uphill-map-card[hidden] { display: none; }
+  </style>
 </head>
 <body data-theme="light" data-module="admin" data-nav="admin" data-page="user-management">
   <script src="../js/core/config.js"></script>
@@ -839,6 +842,12 @@
           <button type="button" class="btn btn-primary" id="trail-new">➕ Nouveau sentier</button>
         </div>
 
+        <!-- Ski: which uphill status map is in use (config/uphill_map). Positions on the new one are set trail by trail below, before switching -->
+        <div class="trail-orphans" id="uphill-map-card" hidden>
+          <span id="uphill-map-text"></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="uphill-map-switch"></button>
+        </div>
+
         <div class="trail-orphans" id="trail-orphan-banner" hidden>
           <span id="trail-orphan-text"></span>
           <button type="button" class="btn btn-secondary btn-sm" id="trail-orphan-show">Les afficher</button>
@@ -919,7 +928,24 @@
               <label class="form-label" for="tr-surface">Surface (acres) <span class="form-hint">(pour le % de surface ouverte)</span></label>
               <input type="text" inputmode="decimal" class="form-input" id="tr-surface">
             </div>
-            <div class="form-group">
+            <!-- Uphill trails (ski): one status per box ticked; the positions on the new day | night map -->
+            <div class="form-group" id="tr-uphill" hidden>
+              <span class="form-label">Statuts de cette montée</span>
+              <label class="trail-check"><input type="checkbox" id="tr-has-day"> ☀️ Jour</label>
+              <label class="trail-check"><input type="checkbox" id="tr-has-night"> 🌙 Nuit</label>
+              <label class="trail-check"><input type="checkbox" id="tr-has-foot"> 🚶 Pédestre</label>
+              <label class="trail-check"><input type="checkbox" id="tr-inspect"> À inspecter <span class="form-hint">(dans Inspections)</span></label>
+            </div>
+            <div class="form-group" id="tr-newpos" hidden>
+              <span class="form-label">Position sur la nouvelle carte</span>
+              <div class="trail-position">
+                <button type="button" class="btn btn-secondary btn-sm" id="tr-place-day">☀️ Placer le jour</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="tr-place-night">🌙 Placer la nuit</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="tr-clear-new">Retirer</button>
+              </div>
+              <p class="cal-source" id="tr-newpos-state" style="margin: 0.35rem 0 0;"></p>
+            </div>
+            <div class="form-group" id="tr-oldpos">
               <label class="form-label">Position sur la carte</label>
               <div class="trail-position">
                 <div class="form-group"><input type="text" class="form-input" id="tr-x" placeholder="x" readonly aria-label="Position x"></div>
@@ -2495,6 +2521,7 @@
       return lines.map(l => ({
         id: l.id, network: l.network || '', date: l.at || '', number: l.trailNumber != null ? l.trailNumber : '', trail: l.trailName || l.trailId || '',
         kind: l.kind ? TrailService.kindLabel(l.kind) : '', sector: l.sectorName || '', change: actions[l.action] || l.action || '',
+        period: l.shift === 'night' ? 'Nuit' : (l.shift === 'foot' ? 'Pédestre' : ''),
         before: word(l, 'from'), after: word(l, 'to'), comment: l.reason || '',
         how: modes[l.mode] || l.mode || '', scope: l.scope || '', app: apps[l.app] || l.app || '', by: l.byName || '',
         recommended: l.recommended ? (l.recommended === 'open' ? 'Ouvrir' : 'Fermer') : '',

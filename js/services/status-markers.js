@@ -12,7 +12,9 @@
 const StatusMarkers = (() => {
   'use strict';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const numberOf = t => TrailService.markerLabel(t);   // the trail's number, else its id without the prefix
+  // the trail's number, else its id without the prefix. On the day | night map (marker copies with `shift`) a trail without a number is a plain dot.
+  const numberOf = t => (t.shift && (t.number == null || t.number === '') ? '' : TrailService.markerLabel(t));
+  const shiftWord = t => (t.shift ? TrailService.shiftOf(t.shift).label : '');
   /** 'open' | 'closed' | 'unknown', plus 'progressive' on an open downhill trail that is not fully open yet */
   const modifiers = (base, t) => `${base}--${TrailService.statusOf(t)}${TrailService.openModeOf(t) === 'progressive' ? ` ${base}--progressive` : ''}`;
 
@@ -29,12 +31,12 @@ const StatusMarkers = (() => {
       const sectors = sectorsOf() || [];
       const sector = trail.sector && (sectors.find(s => s.id === trail.sector) || sectors.find(s => (s.aliases || []).includes(trail.sector)));
       const difficulty = TrailService.difficultyOf(trail) ? TrailService.difficultyLabel(TrailService.difficultyOf(trail)) : '';
-      const meta = [TrailService.typeLabel(trail), difficulty, sector ? sector.name : ''].filter(Boolean).join(' · ');
+      const meta = [shiftWord(trail), TrailService.typeLabel(trail), difficulty, sector ? sector.name : ''].filter(Boolean).join(' · ');
       const note = TrailService.noteOf(trail);
       const card = document.createElement('div');
       card.className = 'ps-card';
       card.setAttribute('role', 'tooltip');
-      card.innerHTML = `<div class="ps-card__name">${esc(numberOf(trail))} · ${esc(trail.name || numberOf(trail))}</div>`
+      card.innerHTML = `<div class="ps-card__name">${numberOf(trail) ? esc(numberOf(trail)) + ' · ' : ''}${esc(trail.name || numberOf(trail))}</div>`
         + (meta ? `<div class="ps-card__meta">${esc(meta)}</div>` : '')
         + `<span class="ps-card__state ${modifiers('ps-card__state', trail)}">${esc(TrailService.statusWord(trail))}</span>`
         + (note ? `<div class="ps-card__note">${esc(note)}</div>` : '');
@@ -73,7 +75,7 @@ const StatusMarkers = (() => {
         marker.style.top = `${(pos.top / mapSize.height) * 100}%`;
         marker.dataset.id = trail.id;
         // the card replaces the browser's own tooltip (no title attribute); screen readers get the name and the state from the label
-        marker.setAttribute('aria-label', `${trail.name || numberOf(trail)} - ${TrailService.statusWord(trail)}${TrailService.noteOf(trail) ? ' - ' + TrailService.noteOf(trail) : ''}`);
+        marker.setAttribute('aria-label', `${trail.name || numberOf(trail)}${trail.shift ? ' (' + shiftWord(trail).toLowerCase() + ')' : ''} - ${TrailService.statusWord(trail)}${TrailService.noteOf(trail) ? ' - ' + TrailService.noteOf(trail) : ''}`);
         marker.addEventListener('mouseenter', () => show(marker, trail));
         marker.addEventListener('mouseleave', leave);
         marker.addEventListener('focus', () => show(marker, trail));

@@ -258,7 +258,7 @@
           // Not every activity has shelters (bike does not), and where they exist they are on
           // the activity's own main map only (ski: the touring/uphill one, not downhill): replace
           // the form with a notice in either case.
-          const kindOk = !Kind.current() || TrailService.mapIdOf(Kind.current()) === Network.config().map;
+          const kindOk = !Kind.current() || TrailService.mapIdOf(Kind.current()) === TrailService.mainMapId();
           if (!Network.feature('shelters') || !kindOk) {
             form.style.display = 'none';
             const notice = document.createElement('div');

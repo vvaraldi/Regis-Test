@@ -280,6 +280,7 @@
           // Which kind of trail to show (uphill/downhill for ski): the shared header switcher
           // (js/core/kind.js + layout.js), already resolved by the time onAuthenticated runs.
           currentKind = Kind.current();
+          await TrailService.loadUphillMap(db);   // the new uphill map (its day half), once switched on
           MapService.showImage(document.getElementById('map-image'), TrailService.mapIdOf(currentKind));
           await loadDashboardData();
         }
@@ -443,14 +444,15 @@
 
       // Trail markers (only the kind currently shown: the other kind's coordinates are for another map)
       visibleTrails().forEach(trail => {
-        if (!trail.coordinates) return;
+        const position = TrailService.coordinatesOf(trail);
+        if (!position) return;
         const marker = document.createElement('div');
         // Label: the trail's `number` if it has one, else its id without the prefix (trail_3, bike_3 -> 3)
         const num = TrailService.markerLabel(trail);
         marker.className = 'map-marker';
         marker.textContent = num;
-        marker.style.left = trail.coordinates.left + 'px';
-        marker.style.top = trail.coordinates.top + 'px';
+        marker.style.left = position.left + 'px';
+        marker.style.top = position.top + 'px';
         
         if (currentView === 'inspection') {
           const insp = trailInspections[trail.id];
@@ -469,22 +471,23 @@
 
       // Shelter markers (only in inspection view, and only on the network's own main map: shelters
       // are not placed per kind, and their coordinates are pixels on that map specifically)
-      const showShelters = currentView === 'inspection' && TrailService.mapIdOf(currentKind) === Network.config().map;
+      const showShelters = currentView === 'inspection' && TrailService.mapIdOf(currentKind) === TrailService.mainMapId();
 
       // Right-click shortcut hint (all inspectors, both views): trails, and shelters where drawn
       const hint = document.getElementById('map-hint');
-      const withShelters = showShelters && allShelters.some(s => s.coordinates);
+      const withShelters = showShelters && allShelters.some(s => TrailService.coordinatesOf(s));
       hint.textContent = `Clic droit sur un sentier${withShelters ? ' ou un abri' : ''} pour créer rapidement un rapport`;
       hint.hidden = false;
 
       if (showShelters) {
         allShelters.forEach(shelter => {
-          if (!shelter.coordinates) return;
+          const position = TrailService.coordinatesOf(shelter);
+          if (!position) return;
           const marker = document.createElement('div');
           marker.className = 'map-marker map-marker--shelter';
           marker.innerHTML = '🏠';
-          marker.style.left = shelter.coordinates.left + 'px';
-          marker.style.top = shelter.coordinates.top + 'px';
+          marker.style.left = position.left + 'px';
+          marker.style.top = position.top + 'px';
           
           const insp = shelterInspections[shelter.id];
           const cond = insp ? insp.condition : 'not-inspected';
@@ -673,7 +676,7 @@
         // Shelter inspections (only activities that have shelters). Shelters are not kind-specific:
         // they sit on the activity's main map only, so - like their map markers - they belong to
         // the kind shown on that map (Montée), not to the other one.
-        if (allShelters.length && TrailService.mapIdOf(currentKind) === Network.config().map) {
+        if (allShelters.length && TrailService.mapIdOf(currentKind) === TrailService.mainMapId()) {
           const shelterSnap = await db.collection('shelter_inspections').where('date', '>=', firebase.firestore.Timestamp.fromDate(sevenDaysAgo)).orderBy('date', 'desc').limit(50).get();
           shelterSnap.forEach(doc => {
             const d = doc.data();

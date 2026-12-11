@@ -167,7 +167,7 @@
       try {
         trails.clear(); shelters.clear();
         const trailsSnap = await db.collection('trails').get();
-        trailsSnap.forEach(doc => { const t = doc.data(); if (Network.matches(t) && TrailService.isInspected(t) && TrailService.kindOf(t) === Kind.current()) trails.set(doc.id, t); });
+        trailsSnap.forEach(doc => { const t = doc.data(); if (Network.matches(t) && TrailService.isInspected(t) && (TrailService.isInspectable(t) || t.lastInspectionId) && TrailService.kindOf(t) === Kind.current()) trails.set(doc.id, t); });
         if (Network.feature('shelters')) {
           const sheltersSnap = await db.collection('shelters').get();
           sheltersSnap.forEach(doc => { if (Network.matches(doc.data())) shelters.set(doc.id, doc.data()); });

@@ -40,8 +40,17 @@ const TrailAdmin = (function () {
     selected: new Set(), // trail ids ticked for a bulk sector assignment
     editing: null,     // { id: string|null, trail: object|null } while the editor is open
     placing: false,    // the next click on the map sets the position
-    position: null     // { left, top } of the trail being edited
+    position: null,    // { left, top } of the trail being edited
+    kind: null,        // the type chosen in the editor
+    // the new uphill map (day | night), ski only: see below
+    newMapOn: false,   // is it the map in use? (config/uphill_map)
+    showNew: false,    // the editor shows it although it is not in use yet (a "Placer le jour / la nuit" button)
+    newPos: {},        // { day, night } of the trail being edited
+    placingShift: null,   // 'day' | 'night' while the next click places on the new map
+    shelter: null      // the shelter being placed on the new map
   };
+  const NEW_MAP = 'ski-rando';
+  const halfWidth = () => APP_CONFIG.maps['ski-rando-jour'].width;   // the day half is on the left, the night half on the right
   let userId = null;
 
   const kindsOfNetwork = () => APP_CONFIG.networks[state.network].trailKinds;
@@ -56,10 +65,83 @@ const TrailAdmin = (function () {
     return node;
   };
 
-  // The map to show: the one of the trail being edited, else of the type filter, else of the first type
+  // The map to show: the one of the trail being edited, else of the type filter, else of the first type. Uphill trails (ski) are shown on the
+  // new day | night map once it is in use, or while they are being placed on it (as are the shelters).
+  const shownKind = () => (state.editing ? $('tr-kind').value : (state.kindFilter || kindsOfNetwork()[0]));
+  const usesNewMap = kind => state.network === 'ski' && kind === 'uphill';
   function wantedMapId() {
-    const kind = state.editing ? $('tr-kind').value : (state.kindFilter || kindsOfNetwork()[0]);
-    return TrailService.mapIdOf(kind);
+    if (state.network === 'ski' && state.shelter) return NEW_MAP;
+    const kind = shownKind();
+    return usesNewMap(kind) && (state.newMapOn || state.showNew) ? NEW_MAP : TrailService.mapIdOf(kind);
+  }
+
+  // ---- the switch from the old uphill map to the new one -------------------------------------------------------
+  /** The places still missing on the new map: { trails: [names], shelters: [names] } */
+  function missingOnNewMap() {
+    const trails = state.trails.filter(t => Network.of(t) === 'ski' && !TrailService.isArchived(t) && TrailService.kindOf(t) === 'uphill')
+      .reduce((all, t) => all.concat(['day', 'night'].filter(s => TrailService.hasShift(t, s) && !(t.mapPos && t.mapPos[s])).map(s => `${t.name || t.id} (${TrailService.shiftOf(s).label.toLowerCase()})`)), []);
+    const shelters = state.shelters.filter(s => Network.of(s) === 'ski' && !TrailService.isArchived(s) && s.coordinates && !(s.mapPos && s.mapPos.day)).map(s => s.name || s.id);
+    return { trails, shelters };
+  }
+
+  function renderMapCard() {
+    const card = $('uphill-map-card');
+    if (!card) return;
+    card.hidden = state.network !== 'ski';
+    if (card.hidden) return;
+    const missing = missingOnNewMap(), count = missing.trails.length + missing.shelters.length;
+    const todo = count ? ` ${count} position${count > 1 ? 's' : ''} à placer sur la nouvelle carte.` : ' Toutes les positions sont placées sur la nouvelle carte.';
+    $('uphill-map-text').textContent = state.newMapOn ? `Carte des montées : la NOUVELLE carte (jour | nuit) est en ligne.${todo}` : `Carte des montées : l'ancienne carte est en ligne.${todo}`;
+    $('uphill-map-switch').textContent = state.newMapOn ? 'Revenir à l\'ancienne carte' : 'Basculer sur la nouvelle carte';
+  }
+
+  async function switchMap() {
+    const next = !state.newMapOn;
+    const missing = missingOnNewMap(), all = missing.trails.concat(missing.shelters);
+    const warning = next && all.length ? `\n\nSans repère sur la nouvelle carte tant qu'ils ne sont pas placés (${all.length}) :\n${all.slice(0, 12).join('\n')}${all.length > 12 ? '\n…' : ''}` : '';
+    if (!window.confirm((next ? 'Basculer sur la nouvelle carte des montées ? L\'équipe et le public la verront.' : 'Revenir à l\'ancienne carte des montées ?') + warning)) return;
+    const button = $('uphill-map-switch');
+    setButtonLoading(button, true, '...');
+    try {
+      await window.db.collection('config').doc('uphill_map').set({ newMap: next, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: userId });
+      state.newMapOn = next;
+      showMessage(next ? 'La nouvelle carte est en ligne (les pages publiques suivent à leur prochaine mise à jour).' : 'L\'ancienne carte est de nouveau en ligne.', 'success');
+    } catch (error) {
+      console.error('Error switching the map:', error);
+      showMessage(`Changement impossible : ${error.message || 'erreur inconnue'}`, 'error');
+    } finally {
+      setButtonLoading(button, false);
+      closeEditor();
+      renderMapCard();
+    }
+  }
+
+  // ---- the uphill fields of the editor ---------------------------------------------------------------------------
+  function syncUphill() {
+    const kind = $('tr-kind').value, mine = usesNewMap(kind);
+    $('tr-uphill').hidden = !mine;
+    $('tr-newpos').hidden = !mine;
+    $('tr-oldpos').hidden = mine && state.newMapOn;   // the old map is no longer used
+    if (!mine) return;
+    const hasDay = $('tr-has-day').checked;
+    $('tr-inspect').disabled = !hasDay;   // Inspections only shows the day half
+    $('tr-place-day').hidden = !hasDay;
+    $('tr-place-night').hidden = !$('tr-has-night').checked;
+    const word = (checked, pos, label) => checked ? `${label} : ${pos ? 'placée' : 'à placer'}` : '';
+    $('tr-newpos-state').textContent = [word(hasDay, state.newPos.day, '☀️ Jour'), word($('tr-has-night').checked, state.newPos.night, '🌙 Nuit')].filter(Boolean).join(' · ') || 'Pas de position sur la carte pour une montée seulement pédestre.';
+  }
+
+  function placeOnNewMap(shift) {
+    state.showNew = true;
+    state.placing = true;
+    state.placingShift = shift;
+    refreshMap();
+    updatePlacing();
+    // the map is wider than the page: bring the half to click into view
+    const show = () => { $('trail-scroll').scrollLeft = shift === 'night' ? halfWidth() : 0; };
+    const image = $('trail-image');
+    if (image.complete && image.naturalWidth === APP_CONFIG.maps[NEW_MAP].width) show();
+    else image.addEventListener('load', show, { once: true });
   }
 
   // ---- Load ---------------------------------------------------------------------------------------------
@@ -79,7 +161,14 @@ const TrailAdmin = (function () {
       console.error('Error loading shelters:', error);
       state.shelters = [];
     }
+    try {
+      const setting = await window.db.collection('config').doc('uphill_map').get();
+      state.newMapOn = !!setting.exists && setting.data().newMap === true;
+    } catch (error) {
+      console.error('Error reading the uphill map setting:', error);
+    }
     renderAll();
+    refreshMap();
   }
 
   async function loadSectors(force) {
@@ -98,6 +187,7 @@ const TrailAdmin = (function () {
     renderOrphanBanner();
     renderSectorPanel();
     renderShelterPanel();
+    renderMapCard();
     drawMarkers();
   }
 
@@ -192,15 +282,21 @@ const TrailAdmin = (function () {
       row.appendChild(numberCell);
 
       const hasPosition = t.coordinates && t.coordinates.left != null && t.coordinates.top != null;
+      // uphill (ski): which statuses it has, and where it is on the new map
+      const mine = usesNewMap(TrailService.kindOf(t));
+      const flags = mine && (TrailService.hasShift(t, 'night') || TrailService.hasShift(t, 'foot') || !TrailService.hasShift(t, 'day') || t.inspect === false)
+        ? ' · ' + ['day', 'night', 'foot'].filter(s => TrailService.hasShift(t, s)).map(s => TrailService.shiftOf(s).icon).join('') + (TrailService.isInspectable(t) ? '' : ' (non inspectée)') : '';
+      const newPlaces = mine ? ['day', 'night'].filter(s => TrailService.hasShift(t, s)).map(s => `${TrailService.shiftOf(s).icon}${t.mapPos && t.mapPos[s] ? '✓' : '–'}`).join(' ') : '';
+      const oldPlace = hasPosition ? '✓' : '-';
       [
         (t.name || t.id) + (archived ? ' (masqué)' : ''),
         sector ? sector.name : (t.sector ? `${t.sector} (inconnu)` : 'Sans secteur'),
-        TrailService.kindLabel(TrailService.kindOf(t)) + (TrailService.typeLabel(t) ? ' · ' + TrailService.typeLabel(t) : ''),
+        TrailService.kindLabel(TrailService.kindOf(t)) + (TrailService.typeLabel(t) ? ' · ' + TrailService.typeLabel(t) : '') + flags,
         TrailService.difficultyLabel(TrailService.difficultyOf(t), true) || '-',
         t.length != null && t.length !== '' ? `${t.length} km` : '-',
         TrailService.kindOf(t) === 'downhill' ? (TrailService.surfaceOf(t) ? `${TrailService.surfaceOf(t)} ac.` : '0') : '',
-        TrailService.statusText(TrailService.statusOf(t), true),
-        hasPosition ? '✓' : '-'
+        TrailService.statusText(TrailService.hasShift(t, 'day') ? TrailService.statusOf(t) : (TrailService.shiftStatus(t, 'night') || 'unknown'), true),
+        mine ? (state.newMapOn ? newPlaces || '–' : `${oldPlace} · nouvelle ${newPlaces || '–'}`) : oldPlace
       ].forEach((text, i) => row.appendChild(el('td', i < 3 ? 'trail-wrap' : '', text)));   // name, sector and type may wrap: no sideways scrolling
       const action = el('td');
       const button = el('button', 'btn btn-secondary btn-sm', 'Modifier');
@@ -325,6 +421,8 @@ const TrailAdmin = (function () {
     if (!state.network || !state.mapId) return;
     const editingId = state.editing && state.editing.id;
 
+    if (state.mapId === NEW_MAP) { drawNewMapMarkers(svg, editingId); return; }
+
     // The trails placed on this map (hidden ones are not drawn)
     inNetwork().forEach(t => {
       const c = t.coordinates;
@@ -343,26 +441,78 @@ const TrailAdmin = (function () {
     }
   }
 
-  function onMapClick(event) {
-    if (!state.placing) return;
+  /** The new map: every uphill trail on both halves, the shelters on the day half, the trail being edited in red */
+  function drawNewMapMarkers(svg, editingId) {
+    const label = t => (t.number != null && t.number !== '' ? String(t.number) : '');
+    inNetwork().forEach(t => {
+      if (TrailService.isArchived(t) || TrailService.kindOf(t) !== 'uphill' || t.id === editingId || !t.mapPos) return;
+      ['day', 'night'].forEach(shift => {
+        if (!TrailService.hasShift(t, shift) || !t.mapPos[shift]) return;
+        marker(svg, t.mapPos[shift], label(t), 'trail-marker', event => { if (state.placing || state.shelter) return; event.stopPropagation(); startEdit(t); });
+      });
+    });
+    state.shelters.filter(s => Network.of(s) === 'ski' && !TrailService.isArchived(s) && s.mapPos && s.mapPos.day)
+      .forEach(s => marker(svg, s.mapPos.day, '🏠', 'trail-marker' + (state.shelter && state.shelter.id === s.id ? ' trail-marker--current' : '')));
+    if (state.editing) {
+      const number = $('tr-number').value.trim();
+      ['day', 'night'].forEach(shift => { if (state.newPos[shift]) marker(svg, state.newPos[shift], number || '•', 'trail-marker trail-marker--current'); });
+    }
+  }
+
+  async function onMapClick(event) {
+    if (!state.placing && !state.shelter) return;
     const config = mapConfig();
     const rect = $('trail-map').getBoundingClientRect();
-    state.position = {
+    const point = {
       left: Math.round((event.clientX - rect.left) * (config.width / rect.width)),
       top: Math.round((event.clientY - rect.top) * (config.height / rect.height))
     };
-    state.placing = false;
-    syncPosition();
+    if (state.mapId === NEW_MAP) {
+      const wanted = state.shelter ? 'day' : state.placingShift;
+      if (!wanted) return;
+      if ((wanted === 'day') !== (point.left < halfWidth())) {
+        showMessage(wanted === 'day' ? 'Cliquez sur la moitié JOUR (à gauche).' : 'Cliquez sur la moitié NUIT (à droite).', 'warning');
+        return;
+      }
+      if (state.shelter) { await saveShelterPlace(point); return; }
+      state.newPos[wanted] = point;
+      state.placing = false;
+      state.placingShift = null;
+      syncUphill();
+    } else {
+      state.position = point;
+      state.placing = false;
+      syncPosition();
+    }
     updatePlacing();
     drawMarkers();
   }
 
   function updatePlacing() {
-    $('trail-map').classList.toggle('is-placing', state.placing);
-    $('tr-place').textContent = state.placing ? '✖ Annuler' : '📍 Placer sur la carte';
-    $('trail-hint').textContent = state.placing
-      ? 'Cliquez sur la carte à l\'endroit du sentier.'
-      : (state.editing ? 'Cliquez sur « Placer sur la carte » pour positionner ou déplacer ce sentier.' : 'La carte suit le type choisi. Cliquez sur un repère pour modifier ce sentier.');
+    $('trail-map').classList.toggle('is-placing', state.placing || !!state.shelter);
+    $('tr-place').textContent = state.placing && !state.placingShift ? '✖ Annuler' : '📍 Placer sur la carte';
+    $('trail-hint').textContent = state.shelter
+      ? `Cliquez sur la moitié jour (à gauche) à l'endroit de l'abri « ${state.shelter.name || state.shelter.id} ».`
+      : state.placing
+        ? (state.placingShift ? `Cliquez sur la moitié ${state.placingShift === 'day' ? 'JOUR (à gauche)' : 'NUIT (à droite)'} à l'endroit du sentier.` : 'Cliquez sur la carte à l\'endroit du sentier.')
+        : (state.editing ? 'Utilisez les boutons « Placer » pour positionner ou déplacer ce sentier.' : 'La carte suit le type choisi. Cliquez sur un repère pour modifier ce sentier.');
+  }
+
+  async function saveShelterPlace(point) {
+    const shelter = state.shelter;
+    try {
+      await window.db.collection('shelters').doc(shelter.id).update({ mapPos: { day: point }, modifiedAt: firebase.firestore.FieldValue.serverTimestamp(), modifiedBy: userId });
+      shelter.mapPos = { day: point };
+      showMessage(`Abri « ${shelter.name || shelter.id} » placé sur la nouvelle carte.`, 'success');
+    } catch (error) {
+      console.error('Error placing the shelter:', error);
+      showMessage(`Position non enregistrée : ${error.message || 'erreur inconnue'}`, 'error');
+    }
+    state.shelter = null;
+    renderShelterPanel();
+    renderMapCard();
+    updatePlacing();
+    refreshMap();
   }
 
   function syncPosition() {
@@ -414,7 +564,11 @@ const TrailAdmin = (function () {
       const when = trail.archivedAt && trail.archivedAt.toDate ? ` depuis le ${trail.archivedAt.toDate().toLocaleDateString('fr-CA')}` : '';
       return `Sentier masqué${when} : absent de la carte, des listes et de la page publique. L'historique est conservé.`;
     }
-    return `Statut actuel : ${TrailService.statusText(TrailService.statusOf(trail), true)} (modifié par les inspections)`;
+    const several = TrailService.hasShift(trail, 'night') || TrailService.hasShift(trail, 'foot') || !TrailService.hasShift(trail, 'day');
+    const words = several
+      ? ['day', 'night', 'foot'].filter(s => TrailService.hasShift(trail, s)).map(s => `${TrailService.shiftOf(s).label.toLowerCase()} ${TrailService.statusText(TrailService.shiftStatus(trail, s), true)}`).join(' · ')
+      : TrailService.statusText(TrailService.statusOf(trail), true);
+    return `Statut actuel : ${words} (modifié dans Régis gère)`;
   }
 
   function startEdit(trail) {
@@ -423,6 +577,15 @@ const TrailAdmin = (function () {
     state.editing = { id: trail ? trail.id : null, trail: trail || null };
     state.position = trail && trail.coordinates && trail.coordinates.left != null && trail.coordinates.top != null
       ? { left: trail.coordinates.left, top: trail.coordinates.top } : null;
+    state.kind = kind;
+    state.showNew = false;
+    state.placingShift = null;
+    state.shelter = null;
+    state.newPos = Object.assign({}, trail && trail.mapPos);
+    $('tr-has-day').checked = !trail || trail.hasDay !== false;
+    $('tr-has-night').checked = !!trail && trail.hasNight === true;
+    $('tr-has-foot').checked = !!trail && trail.hasFoot === true;
+    $('tr-inspect').checked = !trail || trail.inspect !== false;
 
     $('trail-editor').hidden = false;
     $('trail-editor-title').textContent = trail ? `Modifier « ${trail.name || trail.id} »` : 'Nouveau sentier';
@@ -443,15 +606,17 @@ const TrailAdmin = (function () {
     $('tr-restore').hidden = !trail || !archived;
     $('tr-save-next').hidden = archived;
     syncPosition();
+    syncUphill();
     updatePlacing();
     renderList();
     refreshMap();
     $('trail-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     $('tr-name').focus();
 
-    if (state.position) {
+    const spot = state.mapId === NEW_MAP ? (state.newPos.day || state.newPos.night) : state.position;
+    if (spot) {
       const scroller = $('trail-scroll');
-      scroller.scrollTo({ left: Math.max(0, state.position.left - scroller.clientWidth / 2), top: Math.max(0, state.position.top - scroller.clientHeight / 2), behavior: 'smooth' });
+      scroller.scrollTo({ left: Math.max(0, spot.left - scroller.clientWidth / 2), top: Math.max(0, spot.top - scroller.clientHeight / 2), behavior: 'smooth' });
     }
   }
 
@@ -459,6 +624,10 @@ const TrailAdmin = (function () {
     state.editing = null;
     state.placing = false;
     state.position = null;
+    state.newPos = {};
+    state.showNew = false;
+    state.placingShift = null;
+    state.shelter = null;
     $('trail-editor').hidden = true;
     updatePlacing();
     renderList();
@@ -467,17 +636,21 @@ const TrailAdmin = (function () {
 
   // A position is a spot on ONE map: moving a trail to a kind on another map clears it
   function onKindChange(kind) {
-    const previousMap = state.mapId;
+    const previousMap = TrailService.mapIdOf(state.kind);
+    state.kind = kind;
+    state.showNew = false;
+    state.placingShift = null;
     fillDifficulty(kind, $('tr-difficulty').value);
     fillSubtype(kind, state.editing && state.editing.trail, false);   // the saved category if the trail is of that kind, else the default
     if (kind === 'downhill' && $('tr-surface').value.trim() === '') $('tr-surface').value = '0';
     state.placing = false;
+    syncUphill();
     refreshMap();
-    if (state.mapId !== previousMap && state.position) {
+    if (TrailService.mapIdOf(kind) !== previousMap && state.position) {
       state.position = null;
       syncPosition();
       drawMarkers();
-      showMessage(`Ce type utilise une autre carte (${mapConfig().name}) : replacez le sentier sur cette carte.`, 'info');
+      showMessage(`Ce type utilise une autre carte (${APP_CONFIG.maps[TrailService.mapIdOf(kind)].name}) : replacez le sentier sur cette carte.`, 'info');
     }
     updatePlacing();
   }
@@ -515,6 +688,13 @@ const TrailAdmin = (function () {
     if (Number.isNaN(surface)) { showMessage('La surface doit être un nombre d\'acres (ou vide).', 'warning'); return; }
     const duplicate = !archived && numberTaken(number, kind, editingId);
     if (duplicate) { showMessage(`Le numéro ${number} est déjà utilisé par « ${duplicate.name} ».`, 'warning'); return; }
+    // uphill (ski): at least one status; the positions on the new map of the statuses it has
+    const mine = usesNewMap(kind);
+    const hasDay = mine && $('tr-has-day').checked, hasNight = mine && $('tr-has-night').checked, hasFoot = mine && $('tr-has-foot').checked;
+    if (mine && !hasDay && !hasNight && !hasFoot) { showMessage('Cochez au moins un statut : jour, nuit ou pédestre.', 'warning'); return; }
+    const places = {};
+    if (hasDay && state.newPos.day) places.day = { left: state.newPos.day.left, top: state.newPos.day.top };
+    if (hasNight && state.newPos.night) places.night = { left: state.newPos.night.left, top: state.newPos.night.top };
 
     const button = next ? $('tr-save-next') : $('tr-save');
     setButtonLoading(button, true, 'Enregistrement...');
@@ -537,6 +717,11 @@ const TrailAdmin = (function () {
           modifiedAt: stamp, modifiedBy: userId
         };
         update.sector = sector === '' ? del : sector;
+        Object.assign(update, {
+          hasDay: mine ? hasDay : del, hasNight: mine ? hasNight : del, hasFoot: mine ? hasFoot : del,
+          inspect: mine ? hasDay && $('tr-inspect').checked : del,
+          mapPos: Object.keys(places).length ? places : del
+        });
         await window.db.collection('trails').doc(editingId).update(update);
       } else {
         savedId = TrailService.nextId(kind, state.trails.map(t => t.id));
@@ -548,6 +733,8 @@ const TrailAdmin = (function () {
         if (kind === 'lift') data.liftType = subtype;
         if (sector !== '') data.sector = sector;
         if (state.position) data.coordinates = { left: state.position.left, top: state.position.top };
+        if (mine) Object.assign(data, { hasDay, hasNight, hasFoot, inspect: hasDay && $('tr-inspect').checked });
+        if (Object.keys(places).length) data.mapPos = places;
         await window.db.collection('trails').doc(savedId).set(data);
       }
       showMessage(`Sentier « ${name} » enregistré.`, 'success');
@@ -570,6 +757,11 @@ const TrailAdmin = (function () {
     const next = index >= 0 ? rows[index + 1] : null;
     if (!next) { showMessage('C\'était le dernier sentier de la liste.', 'info'); return; }
     startEdit(next);
+    if (usesNewMap(TrailService.kindOf(next)) && state.newMapOn) {
+      const missing = ['day', 'night'].find(s => TrailService.hasShift(next, s) && !(next.mapPos && next.mapPos[s]));
+      if (missing) placeOnNewMap(missing);
+      return;
+    }
     state.placing = !(next.coordinates && next.coordinates.left != null);
     updatePlacing();
   }
@@ -637,6 +829,14 @@ const TrailAdmin = (function () {
         button.type = 'button';
         button.addEventListener('click', () => setShelterHidden(shelter, !hidden, button));
         action.appendChild(button);
+        if (state.network === 'ski' && !hidden) {
+          const place = el('button', 'btn btn-secondary btn-sm', shelter.mapPos && shelter.mapPos.day ? '📍 Nouvelle carte ✓' : '📍 Placer sur la nouvelle carte');
+          place.type = 'button';
+          place.dataset.act = 'place-shelter';
+          place.style.marginLeft = '0.4rem';
+          place.addEventListener('click', () => { closeEditor(); state.shelter = shelter; refreshMap(); updatePlacing(); $('trail-scroll').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+          action.appendChild(place);
+        }
         row.append(el('td', '', shelter.name || shelter.id), el('td', '', hidden ? 'Masqué' : 'Visible'), action);
         body.appendChild(row);
       });
@@ -776,7 +976,19 @@ const TrailAdmin = (function () {
     $('trail-new').addEventListener('click', () => startEdit(null));
     $('tr-kind').addEventListener('change', event => onKindChange(event.target.value));
     $('tr-number').addEventListener('input', drawMarkers);
-    $('tr-place').addEventListener('click', () => { state.placing = !state.placing; updatePlacing(); });
+    $('tr-place').addEventListener('click', () => {
+      const wasNew = !!state.placingShift;
+      state.placingShift = null;
+      state.showNew = false;
+      state.placing = wasNew ? true : !state.placing;
+      refreshMap();
+      updatePlacing();
+    });
+    $('tr-place-day').addEventListener('click', () => placeOnNewMap('day'));
+    $('tr-place-night').addEventListener('click', () => placeOnNewMap('night'));
+    $('tr-clear-new').addEventListener('click', () => { state.newPos = {}; state.placing = false; state.placingShift = null; syncUphill(); updatePlacing(); drawMarkers(); });
+    ['tr-has-day', 'tr-has-night', 'tr-has-foot'].forEach(id => $(id).addEventListener('change', syncUphill));
+    $('uphill-map-switch').addEventListener('click', switchMap);
     $('tr-clear').addEventListener('click', () => { state.position = null; state.placing = false; syncPosition(); updatePlacing(); drawMarkers(); });
     $('tr-cancel').addEventListener('click', closeEditor);
     $('tr-save').addEventListener('click', () => save(false));

@@ -107,7 +107,7 @@ const SeasonSummary = (function () {
     if (!input.statusLog) return null;
     const lines = input.statusLog.map(l => Object.assign({}, l, { _at: toDate(l.at) })).filter(l => inRange(l._at, range)).sort((a, b) => a._at - b._at);
     const end = valid(now) && now < range.end ? now : range.end;
-    const status = lines.filter(l => l.action === 'status');
+    const status = lines.filter(l => l.action === 'status' && !l.shift);   // the day statuses: night and pedestrian changes of the uphill trails are not mountain closures
     const perTrail = {};
     status.forEach(l => {
       const t = perTrail[l.trailId] = perTrail[l.trailId] || { name: l.trailName || l.trailId, closures: 0, closedDays: 0, closedSince: null, firstSeen: true };

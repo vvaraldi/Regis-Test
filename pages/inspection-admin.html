@@ -419,7 +419,8 @@
         // Load trails (this activity's only)
         const trailsSnap = await db.collection('trails').get();
         trails = new Map();
-        trailsSnap.forEach(doc => { if (Network.matches(doc.data()) && TrailService.isInspected(doc.data())) trails.set(doc.id, { id: doc.id, ...doc.data() }); });
+        // not the uphill corridors, which are never inspected (a trail inspected before it was unticked keeps its history)
+        trailsSnap.forEach(doc => { const d = doc.data(); if (Network.matches(d) && TrailService.isInspected(d) && (TrailService.isInspectable(d) || d.lastInspectionId)) trails.set(doc.id, { id: doc.id, ...d }); });
 
         // Load shelters (only activities that have shelters)
         shelters = new Map();

@@ -141,7 +141,7 @@
         if (log.start === null) notes.push(note('Le journal est vide : tous les états montrés sont les états actuels.', true));
         if (at.getTime() > Date.now()) notes.push(note('Cette date est dans le futur : c\'est l\'état actuel.', true));
         if (log.truncated) notes.push(note(`Le journal est très long : seuls les ${LIMIT} changements les plus récents avant cette date ont été lus, des états peuvent manquer.`, true));
-        const unknown = rebuilt.filter(t => TrailService.statusOf(t) === 'unknown').length;
+        const unknown = rebuilt.filter(t => TrailService.hasShift(t, 'day') && TrailService.statusOf(t) === 'unknown').length;
         if (unknown) notes.push(note(`${unknown} sentier${unknown > 1 ? 's' : ''} sans état connu à ce moment-là.`));
         el('at-title').textContent = `La montagne le ${fmtDay(at)} à ${fmtTime(at)}`;
         el('at-notes').innerHTML = notes.join('');

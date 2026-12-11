@@ -22,6 +22,11 @@ body { background: var(--theme-bg); color: var(--theme-text); min-height: 100vh;
 .ps-marker--progressive { background: #f59e0b; color: #1f2937; }
 .ps-map__wrapper.is-missing .ps-marker { display: none; } /* the activity's map image is not there yet */
 
+/* the new uphill map: day and night side by side, always. On a phone it keeps its size and the page scrolls sideways to the night */
+.ps-main--wide { max-width: 1500px; }
+.ps-map__wrapper--daynight { min-width: 1050px; }
+.ps-map__wrapper--daynight .ps-marker { width: 20px; height: 20px; font-size: 9px; }
+
 .ps-legend { display: flex; gap: 1.25rem; flex-wrap: wrap; padding: 0.6rem 0.25rem 0; font-size: 0.8rem; color: var(--theme-text-light); }
 .ps-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .ps-legend span[hidden] { display: none; }

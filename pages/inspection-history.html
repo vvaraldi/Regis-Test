@@ -343,7 +343,7 @@
         const trailsSnap = await db.collection('trails').get();
         trailsSnap.forEach(doc => {
           const t = doc.data();
-          if (Network.matches(t) && TrailService.isInspected(t) && TrailService.kindOf(t) === Kind.current()) trails.set(doc.id, t);
+          if (Network.matches(t) && TrailService.isInspected(t) && (TrailService.isInspectable(t) || t.lastInspectionId) && TrailService.kindOf(t) === Kind.current()) trails.set(doc.id, t);
         });
 
         // Load shelters (only activities that have shelters)
