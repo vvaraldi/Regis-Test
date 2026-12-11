@@ -152,6 +152,8 @@
   </style>
 </head>
 <body data-theme="light" data-module="regis" data-nav="regis" data-page="regis-manage">
+  <!-- the second tab ("Randonnée") is this same page with ?view=rando: its menu entry is the active one (before layout.js reads it) -->
+  <script>if (new URLSearchParams(location.search).get('view') === 'rando') document.body.dataset.page = 'regis-rando';</script>
   <script src="../js/core/config.js"></script>
   <script src="../js/core/network.js"></script>
   <script src="../js/core/layout.js"></script>
@@ -185,7 +187,7 @@
               <div class="rg-filter-box" id="group-filter" aria-label="Afficher"></div>
               <span class="rg-foldall"><button type="button" class="rg-link" id="fold-all">Tout replier</button> · <button type="button" class="rg-link" id="unfold-all">Tout déplier</button></span>
               <label class="rg-filter"><input type="checkbox" id="only-reco"> Seulement les recommandations</label>
-              <div class="rg-all"><span>Toute la montagne</span>
+              <div class="rg-all"><span id="mountain-label">Toute la montagne</span>
                 <span class="rg-dots">
                   <button type="button" class="rg-dot rg-dot--closed" id="mountain-close" title="Tout fermer" aria-label="Tout fermer"></button>
                   <button type="button" class="rg-dot rg-dot--open" id="mountain-open" title="Tout ouvrir" aria-label="Tout ouvrir"></button>
@@ -299,14 +301,33 @@
     }
 
     // ---- loading ----
-    /** The trails of the activity (not hidden) in a snapshot of the trails collection */
+    /**
+     * Ski has two tabs: "Ski alpin" (descents and lifts, the page by default) and "Randonnée" (?view=rando: the uphill trails, their night and
+     * pedestrian statuses). Everything on the page (counts, boxes, closures, the buttons for everything) works on the trails of the tab only.
+     * ?view=all: all of them on one page. The bike activity has one page. Returns the kinds of the tab, or null for all.
+     */
+    function viewKinds() {
+      const kinds = (APP_CONFIG.networks[Network.current()] || {}).trailKinds || [];
+      if (!kinds.includes('uphill') || !kinds.includes('downhill')) return null;
+      const view = new URLSearchParams(location.search).get('view');
+      return view === 'all' ? null : view === 'rando' ? ['uphill'] : ['downhill', 'lift'];
+    }
+    const inView = t => { const kinds = viewKinds(); return !kinds || kinds.includes(TrailService.kindOf(t)); };
+
+    /** The trails of the activity (not hidden) in a snapshot of the trails collection (the tab's kinds only) */
     function trailsFromSnapshot(snap) {
       const list = [];
       snap.forEach(doc => {
         const trail = { id: doc.id, ...doc.data() };
-        if (Network.matches(trail) && !TrailService.isArchived(trail)) list.push(TrailService.crewView(trail));   // under a temporary closure: the state underneath (overridden: true)
+        if (Network.matches(trail) && !TrailService.isArchived(trail) && inView(trail)) list.push(TrailService.crewView(trail));   // under a temporary closure: the state underneath (overridden: true)
       });
       return list;
+    }
+    /** What the buttons "for everything" of the tab are called, and what the question says */
+    function scopeWords() {
+      const kinds = viewKinds();
+      if (!kinds) return { label: 'Toute la montagne', question: 'toute la montagne (%n pistes, montées et remontées)' };
+      return kinds.includes('uphill') ? { label: 'Toute la randonnée', question: 'toute la randonnée (%n montées)' } : { label: 'Tout le ski alpin', question: 'tout le ski alpin (%n pistes et remontées)' };
     }
 
     /** The sectors, and this season's inspections (read once: to help decide) - the trails must be loaded */
@@ -528,7 +549,9 @@
     function groupDefs() {
       const kinds = (APP_CONFIG.networks[Network.current()] || {}).trailKinds || [];
       if (kinds.includes('bike') && !kinds.includes('uphill') && !kinds.includes('downhill')) return [{ id: 'bike', title: 'Sentiers', kinds: ['bike'] }];
-      return [{ id: 'uphill', title: 'Montées', kinds: ['uphill'], wide: true }, { id: 'downhill', title: 'Descentes', kinds: ['downhill'], byType: true }, { id: 'lift', title: 'Remontées', kinds: ['lift'], wide: true }];
+      const shown = viewKinds();   // a tab shows its own groups
+      return [{ id: 'uphill', title: 'Montées', kinds: ['uphill'], wide: true }, { id: 'downhill', title: 'Descentes', kinds: ['downhill'], byType: true }, { id: 'lift', title: 'Remontées', kinds: ['lift'], wide: true }]
+        .filter(g => !shown || g.kinds.some(k => shown.includes(k)));
     }
     const groupOf = t => { const k = TrailService.kindOf(t); return groupDefs().find(g => g.kinds.includes(k)) || groupDefs()[1] || groupDefs()[0]; };
     function rowHtml(t) {
@@ -633,6 +656,10 @@
     function render() {
       const shown = onlyReco ? trails.filter(t => recOf(t)) : trails;
       el('mountain-counts').innerHTML = countsHtml(countOf(trails));
+      const words = scopeWords();
+      el('mountain-label').textContent = words.label;
+      el('mountain-open').title = el('mountain-open').ariaLabel = 'Tout ouvrir : ' + words.label.toLowerCase();
+      el('mountain-close').title = el('mountain-close').ariaLabel = 'Tout fermer : ' + words.label.toLowerCase();
       renderClosures();
       renderFilter();
       const html = groupDefs().filter(g => !hiddenGroups[g.id]).map(g => {
@@ -798,7 +825,7 @@
     function mountainAll(status) {
       const word = status === 'open' ? 'ouvrir' : 'fermer';
       const night = trails.some(t => TrailService.hasShift(t, 'night')), foot = trails.some(t => TrailService.hasShift(t, 'foot'));
-      if (!confirm(`Voulez-vous vraiment ${word} toute la montagne (${trails.length} pistes, montées et remontées) ?${night ? '\n\nJour et nuit.' : ''}${foot ? ' Le statut pédestre ne change pas.' : ''}`)) return;
+      if (!confirm(`Voulez-vous vraiment ${word} ${scopeWords().question.replace('%n', trails.length)} ?${night ? '\n\nJour et nuit.' : ''}${foot ? ' Le statut pédestre ne change pas.' : ''}`)) return;
       changeTrails(trails, status, 'mountain', null, status === 'open' ? 'Montagne ouverte en batch' : 'Montagne fermée en batch', night ? ['day', 'night'] : ['day']);
     }
 

@@ -1,5 +1,5 @@
 /**
- * UserReset - Administration > Utilisateurs: a System Admin helps a person who cannot sign in (the key button of a row).
+ * UserReset - Administration > Utilisateurs: an admin helps a person who cannot sign in (the key button of a row, on the people they manage).
  * Two ways, in one window:
  *   - send the person the usual reset e-mail (a link to pages/new-password.html);
  *   - create a temporary password ("Orford" and four digits, by the Cloud Function resetUserPassword, functions/password-reset.js), shown ONCE with a
@@ -33,7 +33,7 @@ const UserReset = (() => {
 
   function errorText(e) {
     const code = String((e && e.code) || '');
-    if (code === 'functions/permission-denied') return 'Seul un System Admin peut réinitialiser un mot de passe.';
+    if (code === 'functions/permission-denied') return (e && e.message && !/^permission.denied$/i.test(e.message)) ? e.message : 'Vous ne pouvez pas réinitialiser le mot de passe de cette personne.';
     if (code === 'functions/unauthenticated') return 'Votre connexion a expiré : reconnectez-vous, puis réessayez.';
     if (code === 'functions/not-found' && e.message && e.message !== 'NOT_FOUND' && !/^not.found$/i.test(e.message)) return e.message;
     if (code === 'functions/not-found' || code === 'functions/internal' || code === 'functions/unavailable' || /Failed to load|NetworkError|fetch/i.test(String(e && e.message))) {

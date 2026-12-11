@@ -45,9 +45,14 @@
   }
 
   // ---- Desktop nav ----------------------------------------------------------
+  // A label that changes with the network's features (config: labelWhen { feature, label }); set again in "networkReady" below
+  const labelHtml = item => item.labelWhen
+    ? `<span data-label-feature="${item.labelWhen.feature}" data-label-alt="${item.labelWhen.label}" data-label-base="${item.label}">${item.label}</span>`
+    : `<span>${item.label}</span>`;
+
   function desktopLink(item) {
     const showIcon = nav.desktopIcons !== false;
-    const inner = `${showIcon ? `<span>${item.icon}</span>` : ''}<span>${item.label}</span>`;
+    const inner = `${showIcon ? `<span>${item.icon}</span>` : ''}${labelHtml(item)}`;
     if (item.id === pageId) return `<span class="nav__link nav__link--active">${inner}</span>`;
     return `<a href="${url(item.href)}" class="nav__link${item.admin ? ' nav__link--admin' : ''}"${itemAttrs(item)}>${inner}</a>`;
   }
@@ -56,7 +61,7 @@
 
   // ---- Mobile drawer --------------------------------------------------------
   function mobileLink(item) {
-    const inner = `<span class="mobile-nav__link-icon">${item.icon}</span><span>${item.label}</span>`;
+    const inner = `<span class="mobile-nav__link-icon">${item.icon}</span>${labelHtml(item)}`;
     if (item.id === pageId) return `<span class="mobile-nav__link mobile-nav__link--active">${inner}</span>`;
     return `<a href="${url(item.href)}" class="mobile-nav__link${item.admin ? ' mobile-nav__link--admin' : ''}"${itemAttrs(item)}>${inner}</a>`;
   }
@@ -213,6 +218,9 @@
     // Links that need a network feature
     document.querySelectorAll('[data-requires]').forEach(el => {
       el.style.display = Network.feature(el.dataset.requires) ? '' : 'none';
+    });
+    document.querySelectorAll('[data-label-feature]').forEach(el => {
+      el.textContent = Network.feature(el.dataset.labelFeature) ? el.dataset.labelAlt : el.dataset.labelBase;
     });
 
     const locked = !canSwitch && followsSeason && !!current && allowed.length >= 1;

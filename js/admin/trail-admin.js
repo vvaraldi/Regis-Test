@@ -880,45 +880,66 @@ const TrailAdmin = (function () {
       order.setAttribute('aria-label', `Ordre de ${sector.name}`);
       orderCell.appendChild(order);
 
-      const nameCell = el('td');
-      const name = document.createElement('input');
-      name.type = 'text'; name.className = 'form-input'; name.value = sector.name || ''; name.maxLength = 60;
-      name.setAttribute('aria-label', 'Nom du secteur');
-      nameCell.appendChild(name);
+      // the name is shown, not typed in the row: "Renommer" asks for the new one in a message box (so a sector never ends up with an empty name)
+      const nameCell = el('td', 'sector-name', sector.name || '');
 
       const aliases = sector.aliases.length ? `anciens identifiants : ${sector.aliases.join(', ')}` : '';
       const info = el('td', '', `${count} sentier(s)${aliases ? ' · ' + aliases : ''}`);
       info.style.cssText = 'font-size: 0.8125rem; color: var(--theme-text-secondary);';
 
       const actionCell = el('td');
-      const button = el('button', 'btn btn-secondary btn-sm', 'Enregistrer');
+      const button = el('button', 'btn btn-secondary btn-sm', 'Renommer');
       button.type = 'button';
-      button.addEventListener('click', () => saveSector(sector, name, order, button));
+      button.addEventListener('click', () => renameSector(sector, button));
       actionCell.appendChild(button);
+      order.addEventListener('change', () => saveSectorOrder(sector, order));
 
       row.append(orderCell, nameCell, info, actionCell);
       body.appendChild(row);
     });
   }
 
-  async function saveSector(sector, nameInput, orderInput, button) {
-    const name = nameInput.value.trim();
-    if (!name) { showMessage('Le nom du secteur est requis.', 'warning'); return; }
-    const order = orderInput.value === '' ? null : Number(orderInput.value);
+  /** Renames a sector: a message box asks for the new name (never empty, never the name of another sector of the activity) */
+  async function renameSector(sector, button) {
+    const answer = window.prompt(`Nouveau nom du secteur « ${sector.name || sector.id} » :`, sector.name || '');
+    if (answer === null) return;   // cancelled
+    const name = answer.replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!name) { showMessage('Le nom du secteur ne peut pas être vide : le nom est resté « ' + (sector.name || sector.id) + ' ».', 'warning'); return; }
+    if (name === sector.name) return;
+    const clash = networkSectors().find(s => s.id !== sector.id && SectorService.norm(s.name) === SectorService.norm(name));
+    if (clash) { showMessage(`Un secteur s'appelle déjà « ${clash.name} » dans cette activité.`, 'warning'); return; }
     setButtonLoading(button, true, '...');
     try {
       await window.db.collection('sectors').doc(sector.id).update({
-        name, order,
+        name,
         modifiedAt: firebase.firestore.FieldValue.serverTimestamp(), modifiedBy: userId
       });
-      showMessage(`Secteur « ${name} » enregistré.`, 'success');
+      showMessage(`Secteur renommé « ${name} ».`, 'success');
       await loadSectors(true);
       renderAll();
     } catch (error) {
-      console.error('Error saving the sector:', error);
-      showMessage(`Secteur non enregistré : ${error.message || 'erreur inconnue'}`, 'error');
-    } finally {
+      console.error('Error renaming the sector:', error);
+      showMessage(`Secteur non renommé : ${error.message || 'erreur inconnue'}`, 'error');
       setButtonLoading(button, false);
+    }
+  }
+
+  /** The order of a sector is typed in the row and saved as soon as it is left */
+  async function saveSectorOrder(sector, input) {
+    const order = input.value.trim() === '' ? null : Number(input.value);
+    if (order !== null && !Number.isFinite(order)) { input.value = sector.order != null ? sector.order : ''; return; }
+    if (order === (sector.order != null ? sector.order : null)) return;
+    try {
+      await window.db.collection('sectors').doc(sector.id).update({
+        order,
+        modifiedAt: firebase.firestore.FieldValue.serverTimestamp(), modifiedBy: userId
+      });
+      showMessage(`Ordre du secteur « ${sector.name} » enregistré.`, 'success');
+      await loadSectors(true);
+      renderAll();
+    } catch (error) {
+      console.error('Error saving the sector order:', error);
+      showMessage(`Ordre non enregistré : ${error.message || 'erreur inconnue'}`, 'error');
     }
   }
 

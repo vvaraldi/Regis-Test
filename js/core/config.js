@@ -171,7 +171,7 @@ const APP_CONFIG = {
       inspectionKinds: ['uphill', 'downhill'],
       medal: { kinds: ['uphill'], shelters: false },   // what counts for the season medal (js/services/badges.js): only the UPHILL trails in winter (no downhill, no shelters). Without this line (bike): every trail inspection counts
       staleKinds: ['uphill'],   // the "À inspecter" list (dashboard) is on for these kinds; add 'downhill' to turn it on there (js/services/inspection-gaps.js)
-      features: { shelters: true, snowCondition: true, weather: true },
+      features: { shelters: true, snowCondition: true, weather: true, regisTabs: true },   // regisTabs: Régis gère has two tabs (Ski alpin, Randonnée)
       publicTitle: 'État des sentiers de randonnée alpine',
       infractions: {
         faults: {
@@ -388,7 +388,10 @@ const APP_CONFIG = {
     regis: {
       title: 'Régis gère',
       items: [
-        { id: 'regis-manage', label: 'Tableau de bord', icon: '🏔️', href: 'pages/regis-manage.html' },
+        // Ski: two tabs of the same page (regis-manage.html, ?view=rando for the second): "Ski alpin" (descents and lifts) and "Randonnée" (uphill and pedestrian).
+        // The bike activity has the one dashboard (labelWhen: the label used when the network has that feature).
+        { id: 'regis-manage', label: 'Tableau de bord', labelWhen: { feature: 'regisTabs', label: 'Ski alpin' }, icon: '🏔️', href: 'pages/regis-manage.html' },
+        { id: 'regis-rando', label: 'Randonnée', icon: '🥾', href: 'pages/regis-manage.html?view=rando', requires: 'regisTabs' },
         { id: 'regis-log', label: 'Gestion', icon: '📋', href: 'pages/regis-log.html' },   // the status log, read only
         { id: 'regis-at', label: 'À une date', icon: '🕒', href: 'pages/regis-at.html', admin: true }   // the mountain at any date and hour (administrators)
       ]
