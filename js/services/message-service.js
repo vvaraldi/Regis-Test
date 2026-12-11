@@ -6,7 +6,7 @@
  * (null = until the next message), createdAt, createdBy, createdByName, modifiedAt, modifiedBy, modifiedByName }.
  *
  * A text is stored as "mini HTML": the typed words (& < > as entities), <b>…</b> for bold and <br> for a new line - nothing else ever
- * (cleanHtml). So the website that reads the public file can put it on its page as it is. At most 500 visible characters per box.
+ * (cleanHtml). So the website that reads the public file can put it on its page as it is. At most 800 visible characters per box.
  * A message stands alone: an empty box means "no text for that audience and language", never "keep the previous one".
  *
  * ONE message is public at a time: among those that have STARTED (validFrom <= now) the one that started last; it is shown only while it
@@ -19,7 +19,7 @@
 const MessageService = (() => {
   const COLLECTION = 'daily_messages';
   const TIME_ZONE = 'America/Toronto';
-  const MAX_LENGTH = 500;
+  const MAX_LENGTH = 800;
   const STARTS = Object.freeze({ today: "Aujourd'hui", tomorrow: 'Demain' });
   const ENDS = Object.freeze({ day: 'Ce jour seulement', next: "Jusqu'au prochain message" });
   const AUDIENCES = Object.freeze([{ id: 'alpine', label: 'Ski alpin', short: 'ALPIN' }, { id: 'touring', label: 'Ski de randonnée', short: 'RANDO' }, { id: 'pedestrian', label: 'Randonnée pédestre', short: 'PÉDESTRE' }]);
