@@ -74,6 +74,9 @@
 
   const num = v => String(v).replace('.', ',');
 
+  /** "jeudi 11 décembre" */
+  const dayOnly = date => new Intl.DateTimeFormat('fr-CA', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+
   /** The lines of the weather block, from the measures of the public reading (choices already as words) */
   function weatherLines(measures) {
     const m = measures || {};
@@ -97,7 +100,8 @@
   /**
    * The e-mail. input: { entries (status entries), weather ({ recordedAt (ISO text), measures, locationName } | null, or true when a reading
    * was typed but cannot be shown), sectors ([{ id, name, order }]), now (Date), link, contact, max }.
-   * Returns { subject, text, counts: { closing, opening, mode, shown, more }, hasWeather } or null when there is nothing to say.
+   * messages ([{ text, startsAt (ISO text) when it is for a later day, else null }]): the "mot du jour", at the top of the e-mail.
+   * Returns { subject, text, counts: { closing, opening, mode, shown, more }, hasWeather, hasMessage } or null when there is nothing to say.
    */
   function build(input) {
     const i = input || {};
@@ -108,7 +112,8 @@
     const shut = (i.closures || []).filter(c => c && c.label && c.to === true), reopened = (i.closures || []).filter(c => c && c.label && c.to === false);
     const total = buckets.closing.length + buckets.opening.length + buckets.mode.length + shut.length + reopened.length;
     const weather = i.weather || null;
-    if (!total && !weather) return null;
+    const messages = (i.messages || []).filter(m => m && String(m.text || '').trim());
+    if (!total && !weather && !messages.length) return null;
 
     const max = i.max || MAX_LINES;
     let budget = max;
@@ -132,7 +137,9 @@
       });
       blocks.push(rows.join('\n'));
     };
-    // the closures of a whole activity first (they are not part of the 20 lines: one line each)
+    // the "mot du jour" first, as it was written (it is not part of the 20 lines)
+    messages.forEach(m => blocks.push((m.startsAt ? 'MOT DU JOUR — pour le ' + dayOnly(new Date(m.startsAt)) : 'MOT DU JOUR') + '\n' + String(m.text).trim()));
+    // the closures of a whole activity (they are not part of the 20 lines: one line each)
     if (shut.length) blocks.push(['FERMETURES TEMPORAIRES (' + shut.length + ')'].concat(shut.map(c => '• ' + c.label + ' — fermeture temporaire' + (c.reason ? ' (' + String(c.reason).replace(/\s+/g, ' ').trim() + ')' : '') + (c.count ? ' — ' + c.count + ' ' + (c.noun || 'sentiers') : ''))).join('\n'));
     if (reopened.length) blocks.push(['RÉOUVERTURES (' + reopened.length + ')'].concat(reopened.map(c => '• ' + c.label + ' — réouverture, retour à l’état d’avant')).join('\n'));
     // closings first: if the list is cut, what is dropped is an opening, never a closing
@@ -155,14 +162,15 @@
       blocks.push(lines.length ? head + '\n' + lines.join('\n') : head + '\nUn nouveau relevé a été enregistré.');
     }
 
-    const subject = total && hasWeather ? FILE_LABEL + ' – Changements d’état (' + total + ') et météo'
-      : total ? FILE_LABEL + ' – Changements d’état (' + total + ')'
-      : FILE_LABEL + ' – Relevé météo';
+    const hasMessage = messages.length > 0;
+    const about = [total ? 'Changements d’état (' + total + ')' : '', hasWeather ? (total || hasMessage ? 'météo' : 'Relevé météo') : '', hasMessage ? (total || hasWeather ? 'mot du jour' : 'Mot du jour') : ''].filter(Boolean);
+    const words = about.length > 1 ? about.slice(0, -1).join(', ') + ' et ' + about[about.length - 1] : about[0];
+    const subject = FILE_LABEL + ' – ' + words.charAt(0).toUpperCase() + words.slice(1);
     const foot = [];
     if (maps.length) foot.push(...maps, '');
     foot.push(i.contact ? 'Pour ne plus recevoir ces avis, écrivez à ' + i.contact + '.' : 'Pour ne plus recevoir ces avis, contactez l’administrateur de Régis.');
     const text = [FILE_LABEL + ' — avis du ' + dateTime(i.now instanceof Date ? i.now : new Date()), ...blocks, foot.join('\n')].join('\n\n');
-    return { subject, text, counts: { closing: buckets.closing.length, opening: buckets.opening.length, mode: buckets.mode.length, shut: shut.length, reopened: reopened.length, shown, more: Math.max(0, more) }, hasWeather };
+    return { subject, text, counts: { closing: buckets.closing.length, opening: buckets.opening.length, mode: buckets.mode.length, shut: shut.length, reopened: reopened.length, shown, more: Math.max(0, more) }, hasWeather, hasMessage };
   }
 
   /** A made-up e-mail for the preview of the page when nothing is waiting */

@@ -1079,6 +1079,13 @@
             </div>
           </label>
           <label class="export-option">
+            <input type="checkbox" id="export-messages" checked>
+            <div class="export-option-label">
+              <span class="export-option-name">💬 Mot du jour</span>
+              <span class="export-option-desc">daily_messages (CSV : une ligne par message, avec les heures d'écriture et de dernière modification; depuis la date de début)</span>
+            </div>
+          </label>
+          <label class="export-option">
             <input type="checkbox" id="export-trails" checked>
             <div class="export-option-label">
               <span class="export-option-name">🧭 Sentiers et remontées</span>
@@ -1251,11 +1258,11 @@
       <div class="data-export-section">
         <div class="data-export-section__header">
           <span>📧</span>
-          <h3>Avis par courriel : ouvertures, fermetures et météo</h3>
+          <h3>Avis par courriel : ouvertures, fermetures, météo et mot du jour</h3>
         </div>
         <p class="data-export-section__description">
           Les personnes de la liste ci-dessous reçoivent <strong>un seul courriel groupé</strong> quand des pistes, remontées, sous-bois ou parcs à neige
-          ouvrent ou ferment, et quand un nouveau relevé météo (saisi à la main) est enregistré. Les changements s'accumulent pendant le délai choisi,
+          ouvrent ou ferment, quand un nouveau relevé météo (saisi à la main) est enregistré et quand un nouveau mot du jour est écrit. Les changements s'accumulent pendant le délai choisi,
           puis partent ensemble : une piste ouverte puis refermée dans ce délai n'est pas mentionnée. Seule l'activité de la saison est suivie.
           Les codes techniques des remontées ne déclenchent jamais de courriel.
         </p>
@@ -2523,6 +2530,16 @@
       });
     }
 
+    // CSV of the "mot du jour": one row per message, with what "pour" was chosen and from when to when it was shown
+    function messageCsvRows(list) {
+      const forWords = { today: "Aujourd'hui", tomorrow: 'Demain', next: "Jusqu'au prochain message" };
+      return list.map(m => ({
+        id: m.id, createdAt: m.createdAt, createdByName: m.createdByName || '', modifiedAt: m.modifiedAt || '', modifiedByName: m.modifiedByName || '',
+        pour: forWords[m.validFor] || m.validFor || '', validFrom: m.validFrom || '', validUntil: m.validUntil || '',
+        text: m.text || ''
+      }));
+    }
+
     async function exportData() {
       const btn = document.getElementById('export-data-btn');
       const format = document.getElementById('export-data-format').value;
@@ -2537,7 +2554,8 @@
         jobs: document.getElementById('export-jobs').checked,
         trails: document.getElementById('export-trails').checked,
         statusLog: document.getElementById('export-status-log').checked,
-        liftLog: document.getElementById('export-lift-log').checked
+        liftLog: document.getElementById('export-lift-log').checked,
+        messages: document.getElementById('export-messages').checked
       };
 
       if (!Object.values(opts).some(Boolean)) {
@@ -2670,6 +2688,20 @@
           } catch(e) { exportResult.weatherRecords = []; exportResult.summary.weatherRecordsCount = 0; }
         }
 
+        if (opts.messages) {
+          showExportStatus('Chargement mot du jour...', 'info');
+          try {
+            const snap = await db.collection('daily_messages').where('createdAt', '>=', startTimestamp).orderBy('createdAt', 'desc').get();
+            const data = snap.docs.map(doc => { const m = doc.data(); return Object.assign({ id: doc.id }, m, { createdAt: formatExportDate(m.createdAt), modifiedAt: m.modifiedAt ? formatExportDate(m.modifiedAt) : '', validFrom: formatExportDate(m.validFrom), validUntil: m.validUntil ? formatExportDate(m.validUntil) : '' }); });
+            exportResult.dailyMessages = data;
+            exportResult.summary.dailyMessagesCount = data.length;
+          } catch(e) {
+            console.error('Export du mot du jour:', e);
+            exportResult.dailyMessages = []; exportResult.summary.dailyMessagesCount = 0;
+            notExported.push(e && e.code === 'permission-denied' ? 'mot du jour (accès refusé : les règles Firebase à jour sont-elles publiées ?)' : 'mot du jour (' + (e.message || e) + ')');
+          }
+        }
+
         if (opts.trails) {
           showExportStatus('Chargement sentiers...', 'info');
           try {
@@ -2736,6 +2768,7 @@
             { key: 'maintenanceLogs', label: 'Entretien', rows: maintenanceCsvRows },
             { key: 'jobs', label: 'Jobs', rows: jobsCsvRows },
             { key: 'weatherRecords', label: 'Meteo', rows: weatherCsvRows },
+            { key: 'dailyMessages', label: 'Mot-du-jour', rows: messageCsvRows },
             { key: 'trails', label: 'Sentiers', rows: trailsCsvRows },
             { key: 'statusLog', label: 'Journal-Statuts', rows: statusLogCsvRows },
             { key: 'liftLog', label: 'Remontees-Technique', rows: liftLogCsvRows }
@@ -2755,7 +2788,7 @@
         const total = (exportResult.summary.trailInspectionsCount || 0) + (exportResult.summary.shelterInspectionsCount || 0) + 
                       (exportResult.summary.infractionsCount || 0) + (exportResult.summary.signalisationsCount || 0) +
                       (exportResult.summary.maintenanceLogsCount || 0) + (exportResult.summary.weatherRecordsCount || 0) + (exportResult.summary.jobsCount || 0) +
-                      (exportResult.summary.trailsCount || 0) + (exportResult.summary.statusLogCount || 0) + (exportResult.summary.liftLogCount || 0);
+                      (exportResult.summary.trailsCount || 0) + (exportResult.summary.statusLogCount || 0) + (exportResult.summary.liftLogCount || 0) + (exportResult.summary.dailyMessagesCount || 0);
         if (notExported.length) showExportStatus(`Export fait avec ${total} enregistrements, mais NON exporté : ${notExported.join(', ')}.`, 'error');
         else showExportStatus(`✓ Export réussi! ${total} enregistrements.`, 'success');
 

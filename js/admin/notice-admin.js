@@ -87,7 +87,8 @@ const NoticeAdmin = (() => {
     // a temporary closure of a whole activity (or its reopening) counts for one change, whatever the number of trails
     const rows = (entries || []).filter(e => (e.kind === 'status' && NoticeText.categoryOf(e)) || (e.kind === 'closure' && e.from !== e.to));
     const weather = (entries || []).some(e => e.kind === 'weather');
-    return { changes: rows.length, weather, oldest: (entries || []).reduce((m, e) => { const t = msOf(e.firstAt); return t && (!m || t < m) ? t : m; }, 0) };
+    const messageIds = (entries || []).filter(e => e.kind === 'message').reduce((all, e) => all.concat(e.ids || []), []);
+    return { changes: rows.length, weather, messageIds, oldest: (entries || []).reduce((m, e) => { const t = msOf(e.firstAt); return t && (!m || t < m) ? t : m; }, 0) };
   }
 
   function renderState() {
@@ -106,7 +107,7 @@ const NoticeAdmin = (() => {
     el('nt-error').textContent = failed ? 'Le dernier envoi a échoué (il sera réessayé chaque minute) : ' + (config.lastError || 'erreur inconnue') : '';
     let last = 'Pas encore d’envoi.';
     if (config && config.lastSendAt) {
-      const what = [config.lastChanges ? plural(config.lastChanges, 'changement', 'changements') : '', config.lastWeather ? 'météo' : ''].filter(Boolean).join(' + ');
+      const what = [config.lastMessage ? 'mot du jour' : '', config.lastChanges ? plural(config.lastChanges, 'changement', 'changements') : '', config.lastWeather ? 'météo' : ''].filter(Boolean).join(' + ');
       if (config.lastResult === 'ok' && config.lastRecipients) last = when(config.lastSendAt) + ' : ' + what + ', envoyé à ' + plural(config.lastRecipients, 'personne', 'personnes') + '.';
       else if (config.lastResult === 'error') last = when(config.lastSendAt) + ' : échec (' + what + ').';
       else last = when(config.lastSendAt) + ' : ' + (config.lastNote || what);
@@ -118,6 +119,7 @@ const NoticeAdmin = (() => {
   function renderPending() {
     const s = settings(), p = pendingOf(queue);
     const parts = [];
+    if (p.messageIds.length) parts.push('un mot du jour');
     if (p.changes) parts.push(plural(p.changes, 'changement d’état', 'changements d’état'));
     if (p.weather) parts.push('un relevé météo');
     el('nt-pending').textContent = !s.enabled ? '— (en pause : rien n’est collecté)' : parts.length ? parts.join(' + ') : 'Rien en attente.';
@@ -204,9 +206,10 @@ const NoticeAdmin = (() => {
     const pending = pendingOf(queue);
     const now = new Date();
     let built, kind;
-    if (pending.changes || pending.weather) {
+    if (pending.changes || pending.weather || pending.messageIds.length) {
       const entries = queue.filter(e => e.kind === 'status');
       let sectors = [], weather = null;
+      const messages = [];
       try {
         if (entries.length) { const snap = await window.db.collection('sectors').get(); sectors = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).map(s => ({ id: s.id, name: s.name || s.id, order: Number.isFinite(s.order) ? s.order : null })); }
         if (pending.weather) {
@@ -215,8 +218,14 @@ const NoticeAdmin = (() => {
           const d = w.exists ? w.data() : null;
           if (d && d.recordedAt) weather = { locationName: d.locationName || '', recordedAt: new Date(msOf(d.recordedAt)).toISOString(), measures: d.measures || {} };
         }
+        // the waiting "mot du jour", as it reads now (the ended ones are not sent; of two for the same day the function keeps the last one)
+        for (const id of pending.messageIds) {
+          const snap = await window.db.collection('daily_messages').doc(id).get();
+          const m = snap.exists ? snap.data() : null;
+          if (m && (!m.validUntil || now.getTime() < msOf(m.validUntil))) messages.push({ text: m.text, startsAt: msOf(m.validFrom) > now.getTime() ? new Date(msOf(m.validFrom)).toISOString() : null });
+        }
       } catch (e) { console.warn('Notice preview:', e); }
-      built = NoticeText.build({ entries, closures: queue.filter(e => e.kind === 'closure'), weather, sectors, now });
+      built = NoticeText.build({ entries, closures: queue.filter(e => e.kind === 'closure'), weather, messages, sectors, now });
       kind = 'Ce qui partirait maintenant (les changements en attente).';
     }
     if (!built) { built = NoticeText.build(NoticeText.sample(now)); kind = 'Exemple inventé : rien n’est en attente.'; }

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Mot du jour">
+  <meta name="theme-color" content="#ca8a04">
+  <title>Mot du jour</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    .md-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 0.75rem; }
+    .md-for { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+    .md-for legend { font-weight: 600; margin: 0; padding: 0; }
+    .md-check { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; min-height: 44px; }
+    .md-check input { width: 1.15rem; height: 1.15rem; flex: none; margin: 0; }
+    /* "pour" is one choice out of three (radio buttons underneath), drawn as tick boxes */
+    .md-for input { appearance: none; -webkit-appearance: none; border: 2px solid #6b7280; border-radius: 4px; background: var(--theme-surface, #fff); display: grid; place-content: center; cursor: pointer; }
+    .md-for input:checked { background: var(--color-logo-blue); border-color: var(--color-logo-blue); }
+    .md-for input:checked::after { content: "✓"; color: #fff; font-size: 0.85rem; font-weight: 700; line-height: 1; }
+    .md-for input:focus-visible { outline: 3px solid var(--theme-accent, #2563eb); outline-offset: 2px; }
+    .md-count { font-size: 0.8125rem; color: var(--theme-text-secondary); text-align: right; margin: 0.25rem 0 0; }
+    .md-when { font-size: 0.875rem; color: var(--theme-text-secondary); margin: 0.5rem 0 0; }
+    .md-errors { color: var(--color-danger); font-size: 0.875rem; margin: 0.5rem 0 0; }
+    .md-errors:empty { display: none; }
+    .md-list { list-style: none; margin: 0; padding: 0; }
+    .md-item { border-bottom: 1px solid var(--theme-border); padding: 0.75rem 0; }
+    .md-item:last-child { border-bottom: 0; }
+    .md-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .md-head__actions { margin-left: auto; white-space: nowrap; }
+    .md-pill { font-size: 0.75rem; font-weight: 600; border-radius: 999px; padding: 0.1rem 0.6rem; border: 1px solid var(--theme-border); }
+    .md-pill--online { background: #12843c; border-color: #12843c; color: #fff; }
+    .md-pill--coming { background: #af6005; border-color: #af6005; color: #fff; }
+    .md-pill--over { color: var(--theme-text-secondary); }
+    .md-text { white-space: pre-line; overflow-wrap: anywhere; margin: 0.4rem 0; }
+    .md-meta { font-size: 0.8125rem; color: var(--theme-text-secondary); margin: 0; }
+  </style>
+</head>
+<body data-theme="light" data-module="meteo" data-nav="meteo" data-feature="weather" data-page="meteo-message">
+  <script src="../js/core/config.js"></script>
+  <script src="../js/core/network.js"></script>
+  <script src="../js/core/layout.js"></script>
+  <div id="loading" class="page-loading"><div class="loading-spinner"></div><p class="loading-text">Chargement...</p></div>
+
+  <main id="main-content" class="main" style="display: none;">
+    <h1 class="sr-only">Mot du jour</h1>
+    <section class="content-section">
+      <form id="message-form" class="section-card" novalidate>
+        <div class="section-card__header"><h2 class="section-card__title" id="form-title">💬 Mot du jour</h2></div>
+        <div class="section-card__body">
+          <label class="form-label" for="message-text">Message</label>
+          <textarea class="form-textarea" id="message-text" rows="5" maxlength="500" placeholder="Le message du jour, partagé avec le statut"></textarea>
+          <p class="md-count" id="message-count">0 / 500</p>
+          <div class="md-options">
+            <fieldset class="md-for" id="message-for"><legend>Pour</legend></fieldset>
+          </div>
+          <p class="md-when" id="message-when"></p>
+          <p class="md-errors" id="form-errors" role="alert"></p>
+        </div>
+        <div class="section-card__footer">
+          <button type="button" class="btn btn-danger" id="delete-btn" style="display:none; margin-right:auto;">🗑️ Supprimer ce message</button>
+          <button type="button" class="btn btn-secondary" id="cancel-btn" style="display:none;">Annuler la modification</button>
+          <button type="submit" class="btn btn-primary" id="save-btn">Publier le message</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- A GENERAL switch, not part of a message: saved as soon as it is ticked or unticked -->
+    <section class="content-section">
+      <div class="section-card">
+        <div class="section-card__body">
+          <label class="md-check"><input type="checkbox" id="message-show" checked disabled> Afficher le mot du jour au bas des pages simplifiées</label>
+          <p class="md-meta" id="show-note">Réglage général, enregistré dès qu'on le change : il vaut pour le message en ligne et les suivants.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section">
+      <div class="section-card">
+        <div class="section-card__header"><h2 class="section-card__title" id="list-title">📋 Historique</h2></div>
+        <div class="section-card__body">
+          <ul class="md-list" id="message-list"></ul>
+          <p id="list-empty" style="display:none; color: var(--theme-text-secondary);">Aucun message pour le moment.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer footer--simple"><div class="footer__content"><p class="footer__copyright">© 2026 Regis for Mont Orford</p></div></footer>
+
+  <script src="../js/core/utils.js"></script>
+  <script src="../js/core/theme.js"></script>
+  <script src="../js/core/ui.js"></script>
+  <script src="../js/core/firebase-loader.js"></script>
+  <script src="../js/core/auth.js"></script>
+  <script src="../js/services/message-service.js"></script>
+
+  <script>
+    const MS = MessageService;
+    const el = id => document.getElementById(id);
+    let editing = null;      // the record being corrected
+    let messages = [];
+    let saving = false;
+    let isSystemAdmin = false;   // only the system admin deletes (the rules say the same)
+
+    let forTouched = false;      // the person ticked a "pour" themselves: the list loading must not change it
+
+    /** "Pour": the three boxes, one ticked at a time */
+    const getFor = () => { const box = document.querySelector('input[name="message-for"]:checked'); return box ? box.value : 'today'; };
+    const setFor = value => { const choice = MS.FOR[value] ? value : 'today'; document.querySelectorAll('input[name="message-for"]').forEach(box => { box.checked = box.value === choice; }); };
+    /** A new message starts with the choice of the previous one; with no previous message, the day only */
+    const previousFor = () => (messages[0] && MS.FOR[messages[0].validFor]) ? messages[0].validFor : 'today';
+
+    const STATE = { online: 'En ligne', coming: 'À venir', over: 'Terminé' };
+    const when = t => t ? formatDateTime(new Date(MS.msOf(t))) : '';
+    const dayName = date => date.toLocaleDateString('fr-CA', { timeZone: MS.TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' });
+
+    /** Under the form: what the chosen "pour" means, in words */
+    function explain() {
+      const choice = getFor();
+      const written = editing ? new Date(MS.msOf(editing.createdAt) || Date.now()) : new Date();
+      const v = MS.validity(choice, written);
+      el('message-when').textContent = choice === 'next' ? 'Reste affiché jusqu\'à ce qu\'un autre message le remplace.'
+        : choice === 'tomorrow' ? `Affiché ${dayName(v.validFrom)}, de minuit à minuit.${editing ? '' : ' Le courriel d\'avis part dès maintenant.'}`
+          : `Affiché jusqu'à minuit, le ${dayName(written)}.`;
+    }
+
+    function count() { el('message-count').textContent = `${el('message-text').value.length} / ${MS.MAX_LENGTH}`; }
+
+    function clearErrors() { el('form-errors').textContent = ''; }
+
+    function resetForm() {
+      editing = null;
+      el('message-text').value = '';
+      forTouched = false;
+      setFor(previousFor());
+      el('form-title').textContent = '💬 Mot du jour';
+      el('save-btn').textContent = 'Publier le message';
+      el('cancel-btn').style.display = 'none';
+      el('delete-btn').style.display = 'none';
+      clearErrors(); count(); explain();
+    }
+
+    function startEdit(id) {
+      const record = messages.find(m => m.id === id);
+      if (!record) return;
+      editing = record;
+      el('message-text').value = record.text || '';
+      setFor(record.validFor);
+      el('form-title').textContent = `✏️ Corriger le message du ${when(record.createdAt)}`;
+      el('save-btn').textContent = 'Enregistrer la correction';
+      el('cancel-btn').style.display = '';
+      el('delete-btn').style.display = isSystemAdmin ? '' : 'none';
+      clearErrors(); count(); explain();
+      el('message-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    const whoAmI = () => ({ uid: currentUser.uid, name: (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.name) || currentUser.email || '' });
+
+    // ---- the general switch of the simplified pages ----
+    async function loadShow() {
+      const box = el('message-show');
+      try {
+        box.checked = await MS.showOnSimple(db);
+        box.disabled = false;   // greyed until the real value is known: it must not be saved from a guess
+      } catch (error) {
+        console.error('Reading the switch:', error);
+        el('show-note').textContent = 'Ce réglage n\'a pas pu être lu : rechargez la page.';
+      }
+    }
+
+    async function saveShow() {
+      const box = el('message-show'), value = box.checked;
+      box.disabled = true;
+      try {
+        await MS.setShowOnSimple(db, firebase, value, whoAmI());
+        showToast(value ? 'Le mot du jour sera affiché sur les pages simplifiées.' : 'Le mot du jour ne sera plus affiché sur les pages simplifiées.', 'success');
+      } catch (error) {
+        console.error('Saving the switch:', error);
+        box.checked = !value;
+        showToast(error && error.code === 'permission-denied' ? 'Accès refusé : les règles Firebase à jour sont-elles publiées ?' : 'Erreur : le réglage n\'a pas été enregistré.', 'error');
+      } finally {
+        box.disabled = false;
+      }
+    }
+
+    async function saveMessage(event) {
+      if (event) event.preventDefault();
+      if (saving) return;
+      clearErrors();
+      saving = true;
+      el('save-btn').disabled = true;
+      const user = whoAmI();
+      const data = { text: el('message-text').value, validFor: getFor() };
+      try {
+        const result = editing ? await MS.update(db, firebase, editing.id, editing, data, user) : await MS.save(db, firebase, data, user);
+        if (!result.ok) { el('form-errors').textContent = Object.values(result.errors).join(' '); return; }
+        showToast(editing ? 'Correction enregistrée.' : 'Message enregistré.', 'success');
+        resetForm();
+        await loadList();
+      } catch (error) {
+        console.error('Saving the message:', error);
+        showToast(error && error.code === 'permission-denied' ? 'Accès refusé : les règles Firebase à jour sont-elles publiées ?' : 'Erreur lors de l\'enregistrement du message.', 'error');
+      } finally {
+        saving = false;
+        el('save-btn').disabled = false;
+      }
+    }
+
+    async function deleteMessage(id) {
+      const target = id || (editing && editing.id);
+      if (!target || !isSystemAdmin) return;
+      if (!window.confirm('Supprimer ce message ? Cette action est irréversible.')) return;
+      try {
+        await MS.remove(db, target);
+        showToast('Message supprimé.', 'success');
+        if (editing && editing.id === target) resetForm();
+        await loadList();
+      } catch (error) {
+        console.error('Deleting the message:', error);
+        showToast('Erreur lors de la suppression du message.', 'error');
+      }
+    }
+
+    function render() {
+      const now = new Date();
+      el('list-title').textContent = `📋 Historique (${messages.length})`;
+      el('list-empty').style.display = messages.length ? 'none' : '';
+      el('message-list').innerHTML = messages.map(m => {
+        const state = MS.stateOf(m, messages, now);
+        const forWords = MS.FOR[m.validFor] || '';
+        const written = `Écrit le ${when(m.createdAt)}${m.createdByName ? ' par ' + m.createdByName : ''}`;
+        const changed = m.modifiedAt ? ` · Modifié le ${when(m.modifiedAt)}${m.modifiedByName ? ' par ' + m.modifiedByName : ''}` : '';
+        return `<li class="md-item" data-id="${escapeHtml(m.id)}">
+          <div class="md-head">
+            <span class="md-pill md-pill--${state}">${STATE[state]}</span>
+            <span>Pour : ${escapeHtml(forWords)}</span>
+            <span class="md-head__actions"><button type="button" class="btn btn-secondary btn-sm" data-edit="${escapeHtml(m.id)}">✏️ Modifier</button>${isSystemAdmin ? ` <button type="button" class="btn btn-danger btn-sm" data-delete="${escapeHtml(m.id)}" aria-label="Supprimer ce message" title="Supprimer ce message">🗑️</button>` : ''}</span>
+          </div>
+          <p class="md-text">${escapeHtml(m.text || '')}</p>
+          <p class="md-meta">${escapeHtml(written + changed)}</p>
+        </li>`;
+      }).join('');
+      el('message-list').querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => startEdit(b.dataset.edit)));
+      el('message-list').querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => deleteMessage(b.dataset.delete)));
+    }
+
+    async function loadList() {
+      try {
+        messages = await MS.list(db);
+      } catch (error) {
+        console.error('Reading the messages:', error);
+        showToast(error && error.code === 'permission-denied' ? 'Accès refusé : les règles Firebase à jour sont-elles publiées ?' : 'Erreur lors du chargement des messages.', 'error');
+        messages = [];
+      }
+      render();
+      if (!editing && !forTouched) { setFor(previousFor()); explain(); }
+    }
+
+    function initMeteoMessage() {
+      el('message-for').insertAdjacentHTML('beforeend', Object.entries(MS.FOR).map(([id, label]) => `<label class="md-check"><input type="radio" name="message-for" value="${id}"> ${escapeHtml(label)}</label>`).join(''));
+      setFor('today');
+      el('message-form').addEventListener('submit', saveMessage);
+      el('message-text').addEventListener('input', () => { clearErrors(); count(); });
+      el('message-for').addEventListener('change', () => { forTouched = true; explain(); });
+      el('cancel-btn').addEventListener('click', resetForm);
+      el('delete-btn').addEventListener('click', () => deleteMessage());
+      el('message-show').addEventListener('change', saveShow);
+
+      checkAuthStatus({
+        requireAuth: true,
+        requiredPermission: 'allowMeteo',
+        permissionDefault: false,
+        requiredFeature: 'weather',
+        featureMessage: 'La météo n\'est pas utilisée pendant la saison vélo.',
+        onAuthenticated: async (userData) => {
+          isSystemAdmin = userData.role === 'system_admin';
+          if (userData.role === 'admin' || isSystemAdmin) {
+            document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(link => link.style.display = '');
+          }
+          resetForm();
+          await Promise.all([loadList(), loadShow()]);
+        }
+      });
+    }
+
+    onFirebaseReady(initMeteoMessage);
+  </script>
+</body>
+</html>
