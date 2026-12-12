@@ -452,7 +452,7 @@ const TrailAdmin = (function () {
     try {
       await window.db.collection('shelters').doc(shelter.id).update({ mapPos: { day: point }, modifiedAt: firebase.firestore.FieldValue.serverTimestamp(), modifiedBy: userId });
       shelter.mapPos = { day: point };
-      showMessage(`Abri « ${shelter.name || shelter.id} » placé sur la nouvelle carte.`, 'success');
+      showMessage(`Abri « ${shelter.name || shelter.id} » placé sur la carte.`, 'success');
     } catch (error) {
       console.error('Error placing the shelter:', error);
       showMessage(`Position non enregistrée : ${error.message || 'erreur inconnue'}`, 'error');
@@ -776,7 +776,7 @@ const TrailAdmin = (function () {
         button.addEventListener('click', () => setShelterHidden(shelter, !hidden, button));
         action.appendChild(button);
         if (state.network === 'ski' && !hidden) {
-          const place = el('button', 'btn btn-secondary btn-sm', shelter.mapPos && shelter.mapPos.day ? '📍 Nouvelle carte ✓' : '📍 Placer sur la nouvelle carte');
+          const place = el('button', 'btn btn-secondary btn-sm', shelter.mapPos && shelter.mapPos.day ? '📍 Placé ✓' : '📍 Placer sur la carte');
           place.type = 'button';
           place.dataset.act = 'place-shelter';
           place.style.marginLeft = '0.4rem';

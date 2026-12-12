@@ -2495,15 +2495,24 @@
       return value;
     }
 
-    // CSV of the trails and lifts as they are now: one row each, in words
+    // CSV of the trails and lifts as they are now: one row each, in words.
+    // status = the day status (empty for an uphill trail with no day status); statusNight / statusFoot only for an uphill trail that has them;
+    // statuses = which ones an uphill trail has; inspect = "À inspecter" (uphill only)
     function trailsCsvRows(trails) {
-      return trails.map(t => ({
-        id: t.id, network: t.network || '', number: t.number != null ? t.number : '', name: t.name || '', sector: t.sectorName || '',
-        kind: TrailService.kindLabel(TrailService.kindOf(t)), category: TrailService.typeLabel(t),
-        difficulty: TrailService.difficultyLabel(TrailService.difficultyOf(t)), lengthKm: t.length != null ? t.length : '',
-        surfaceAcres: TrailService.kindOf(t) === 'downhill' ? TrailService.surfaceOf(t) : '',
-        status: TrailService.statusWord(t), comment: TrailService.noteOf(t), hidden: t.archived === true ? 'Oui' : 'Non', lastUpdated: t.lastUpdated || ''
-      }));
+      return trails.map(t => {
+        const uphill = TrailService.kindOf(t) === 'uphill';
+        const word = shift => TrailService.hasShift(t, shift) ? TrailService.statusText(TrailService.shiftStatus(t, shift)) : '';
+        return {
+          id: t.id, network: t.network || '', number: t.number != null ? t.number : '', name: t.name || '', sector: t.sectorName || '',
+          kind: TrailService.kindLabel(TrailService.kindOf(t)), category: TrailService.typeLabel(t),
+          difficulty: TrailService.difficultyLabel(TrailService.difficultyOf(t)), lengthKm: t.length != null ? t.length : '',
+          surfaceAcres: TrailService.kindOf(t) === 'downhill' ? TrailService.surfaceOf(t) : '',
+          statuses: uphill ? ['day', 'night', 'foot'].filter(s => TrailService.hasShift(t, s)).map(s => TrailService.shiftOf(s).label).join(' | ') : '',
+          status: TrailService.hasShift(t, 'day') ? TrailService.statusWord(t) : '', statusNight: word('night'), statusFoot: word('foot'),
+          inspect: uphill ? (TrailService.isInspectable(t) ? 'Oui' : 'Non') : '',
+          comment: TrailService.noteOf(t), hidden: t.archived === true ? 'Oui' : 'Non', lastUpdated: t.lastUpdated || ''
+        };
+      });
     }
 
     // CSV of the status log: one row per change (or ignored recommendation), in words
