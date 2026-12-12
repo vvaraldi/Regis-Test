@@ -18,10 +18,10 @@
   let lastWeather = null;
   let markers = null;
   let fallbackStarted = false;
-  let dayNight = false;   // the uphill page, once the new map (day | night side by side) is switched on
+  const dayNight = kind === 'uphill';   // the uphill page shows the day | night map (two halves side by side)
   let shownMap = null;
 
-  /** The map image: chosen once the data says which uphill map is in use (never the old one flashing first) */
+  /** The map image of this page */
   function showMap() {
     const id = dayNight ? 'ski-rando' : TrailService.mapIdOf(kind);
     if (id === shownMap) return;
@@ -63,7 +63,6 @@
     allTrails = snapshot.trails.filter(t => Network.matches(t) && t.archived !== true);
     allSectors = snapshot.sectors || [];
     lastWeather = snapshot.weather;
-    dayNight = kind === 'uphill' && snapshot.uphillMap === 'day-night';
     showMap();
     if (snapshot.generatedAt) {
       el('data-checked').textContent = formatDateTime(snapshot.generatedAt);
@@ -107,7 +106,6 @@
     await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js');
     if (!firebase.apps.length) firebase.initializeApp(APP_CONFIG.firebase);
     const fs = firebase.firestore();
-    if (kind === 'uphill') { dayNight = await TrailService.loadUphillMap(fs); TrailService.useNewUphillMap(false); showMap(); }
 
     fs.collection('trails').onSnapshot(snapshot => {
       // an empty snapshot from the local cache means "not connected yet", not "no trails"
@@ -154,7 +152,7 @@
       render();
     };
     img.addEventListener('load', loaded);
-    if (kind !== 'uphill') showMap();   // the uphill map waits for the data: it says which of the two is in use
+    showMap();
     if (img.complete) loaded();
 
     startData().catch(error => {

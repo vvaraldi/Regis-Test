@@ -280,7 +280,6 @@
           // Which kind of trail to show (uphill/downhill for ski): the shared header switcher
           // (js/core/kind.js + layout.js), already resolved by the time onAuthenticated runs.
           currentKind = Kind.current();
-          await TrailService.loadUphillMap(db);   // the new uphill map (its day half), once switched on
           MapService.showImage(document.getElementById('map-image'), TrailService.mapIdOf(currentKind));
           await loadDashboardData();
         }

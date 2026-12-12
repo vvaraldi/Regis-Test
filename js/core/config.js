@@ -110,8 +110,8 @@ const APP_CONFIG = {
   // pixels on that image, so keep its size once trails are placed on it. The GPS calibration
   // is not here: the system admin saves it in Administration > Cartes (Firestore maps/{id}).
   // No calibration = GPS positions cannot be drawn on that map (Google Maps links still work).
-  // The ids 'ski' and 'bike' are also the ids of the calibrations saved before there were
-  // several maps: do not rename them.
+  // The id 'bike' is also the id of the calibration saved before there were several maps: do not
+  // rename it. (The old 'ski' status map, the touring map 800 x 700, no longer exists.)
   //   Ski-Downhill_Map_web.jpg is Ski-Downhill_Map.png (same 1670 x 736 px) as a lighter JPG.
   // Every kind of trail has a status map (trailKinds.<kind>.map: trail markers, open/closed) and
   // a geolocalisation map (trailKinds.<kind>.geoMap: GPS-calibrated, report/photo locations only -
@@ -119,16 +119,15 @@ const APP_CONFIG = {
   // they show the same area, so a geolocalisation map's calibration is never disturbed by trail
   // marker edits and vice versa.
   maps: {
-    'ski':              { name: 'Ski - Montée (statut)',   icon: '⛷️', image: 'assets/map/Ski-Touring_Map.png',                          width: 800,  height: 700 },
     // Ski-Touring_geolocalisation_Map_web.jpg is Ski-Touring_geolocalisation_Map.png (same 800 x 700 px) as a lighter JPG.
     'ski-geo':          { name: 'Ski - Montée (géolocalisation)', icon: '📍', image: 'assets/map/Ski-Touring_geolocalisation_Map_web.jpg', width: 800,  height: 700 },
     // Ski-Downhill_Map_web.jpg is Ski-Downhill_Map.png (same 1670 x 736 px) as a lighter JPG.
     'ski-downhill':     { name: 'Ski - Descente (statut)', icon: '🎿', image: 'assets/map/Ski-Downhill_Map_web.jpg',                       width: 1670, height: 736 },
     // Ski-Downhill_Geolocalisation-map_web.jpg is Ski-Downhill_Geolocalisation-map.png (same 1404 x 932 px) as a lighter JPG.
     'ski-downhill-geo': { name: 'Ski - Descente (géolocalisation)', icon: '📍', image: 'assets/map/Ski-Downhill_Geolocalisation-map_web.jpg', width: 1404, height: 932 },
-    // The NEW uphill status map: day on the left half, night on the right half (from assets-source/map/Carte-rando-alpine-2025-26.png). The day
-    // map is the left half alone (the same pixels, so a day position is the same on both): the inspection app and the QR sheet use it.
-    // In use once a system admin switches to it (Administration > Sentiers, Firestore config/uphill_map); until then 'ski' above.
+    // The uphill status map (the only one since December 2026): day on the left half, night on the right half (from
+    // assets-source/map/Carte-rando-alpine-2025-26.png). The day map is the left half alone (the same pixels, so a day position is the same
+    // on both): the inspection app and the QR sheet use it. The old touring map (800 x 700, `coordinates` of the uphill trails) is gone.
     'ski-rando':        { name: 'Ski - Montée (jour et nuit)', icon: '⛷️', image: 'assets/map/Ski-Rando_JourNuit_web.jpg',                 width: 2400, height: 1204, statusOnly: true },   // statusOnly: no GPS calibration
     'ski-rando-jour':   { name: 'Ski - Montée (jour)',     icon: '☀️', image: 'assets/map/Ski-Rando_Jour_web.jpg',                         width: 1200, height: 1204, statusOnly: true },
     // The illustrated map (Bike_Map.jpg, not to scale) resized to 1600 px wide
@@ -165,7 +164,7 @@ const APP_CONFIG = {
       id: 'ski', name: 'Ski', icon: '⛷️',
       weatherIcon: '❄️',   // symbol of the Météo app while this activity's season runs (Network.seasonIcon)
       season: { from: { month: 11, day: 1 }, to: { month: 4, day: 30 } }, // 1 November to 30 April
-      map: 'ski',
+      map: 'ski-rando-jour',
       trailKinds: ['uphill', 'downhill', 'lift'],
       reportMaps: ['ski-downhill-geo', 'ski-geo'],
       inspectionKinds: ['uphill', 'downhill'],
@@ -244,7 +243,7 @@ const APP_CONFIG = {
   // inspector can also type a free-text "other" issue on top of it). No entry = no checklist
   // (lift: never inspected, see inspectionKinds).
   trailKinds: {
-    uphill:   { label: 'Montée',   idPrefix: 'trail', map: 'ski', geoMap: 'ski-geo',
+    uphill:   { label: 'Montée',   idPrefix: 'trail', map: 'ski-rando-jour', geoMap: 'ski-geo',
       issues: ['Glace sur le sentier', 'Érosion du sentier', 'Arbres/branches tombés', 'Obstacles sur le sentier', 'Signalisation manquante/endommagée'] },
     downhill: { label: 'Descente', idPrefix: 'run',   map: 'ski-downhill', geoMap: 'ski-downhill-geo',
       issues: ['Plaques de glace / verglas', 'Manque de neige / roches exposées', 'Arbres/branches tombés sur la piste', 'Filet de sécurité endommagé', 'Signalisation manquante/endommagée'] },

@@ -75,31 +75,17 @@ const TrailService = (function () {
     return kindOf(trail) !== 'uphill' || (trail.hasDay !== false && trail.inspect !== false);
   }
 
-  // ---- the new uphill map (day | night), once a system admin switched to it: config/uphill_map { newMap: true } ----
-  let newUphillMap = false;
-  const useNewUphillMap = on => { newUphillMap = on === true; };
-  const isNewUphillMap = () => newUphillMap;
-  /** Reads the switch (signed-in pages; the public pages get it from the public file). Cannot be read = the old map. */
-  async function loadUphillMap(db) {
-    try {
-      const snap = await db.collection('config').doc('uphill_map').get();
-      useNewUphillMap(!!snap.exists && snap.data().newMap === true);
-    } catch (e) {
-      console.warn('The uphill map setting cannot be read: the old map is used.', e);
-    }
-    return newUphillMap;
-  }
-
-  /** Where an uphill trail (or a shelter) is on the status map in use: mapPos.day on the new map, else `coordinates`. null when not placed. */
+  // ---- the uphill map: day | night side by side (the only uphill map since December 2026) ----
+  /** Where an uphill trail (or a shelter) is on the status map in use: mapPos.day for an uphill trail, else `coordinates`. null when not placed. */
   function coordinatesOf(item) {
-    const pos = newUphillMap && kindOf(item) === 'uphill' ? item && item.mapPos && item.mapPos.day : item && item.coordinates;
+    const pos = kindOf(item) === 'uphill' ? item && item.mapPos && item.mapPos.day : item && item.coordinates;
     return pos && typeof pos.left === 'number' && typeof pos.top === 'number' ? pos : null;
   }
 
   /** The id of the activity's main status map (the one the shelters are on). */
   function mainMapId(networkId) {
     const id = networkId || Network.current();
-    return newUphillMap && id === 'ski' ? 'ski-rando-jour' : (APP_CONFIG.networks[id] || {}).map;
+    return (APP_CONFIG.networks[id] || {}).map;
   }
 
   /**
@@ -139,7 +125,6 @@ const TrailService = (function () {
   /** The id of the map (APP_CONFIG.maps) that a kind of trail, or a trail, is placed on. */
   function mapIdOf(kindOrTrail) {
     const kind = typeof kindOrTrail === 'string' ? kindOrTrail : kindOf(kindOrTrail);
-    if (kind === 'uphill' && newUphillMap) return 'ski-rando-jour';
     return (APP_CONFIG.trailKinds[kind] || {}).map || null;
   }
 
@@ -312,6 +297,6 @@ const TrailService = (function () {
     return `${prefix}_${Math.max(0, ...used) + 1}`;
   }
 
-  return { SHIFTS, shiftOf, hasShift, shiftStatus, shiftsOf, isInspectable, useNewUphillMap, isNewUphillMap, loadUphillMap, coordinatesOf, mainMapId, dayNightMarkers, kindOf, kindLabel,scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, crewView, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
+  return { SHIFTS, shiftOf, hasShift, shiftStatus, shiftsOf, isInspectable, coordinatesOf, mainMapId, dayNightMarkers, kindOf, kindLabel,scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, crewView, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
 })();
 window.TrailService = TrailService;

@@ -215,7 +215,7 @@ const Network = (function () {
     return APP_CONFIG.networks[ofSeason(date)].weatherIcon || '🌦️';
   }
 
-  /** A path from the site root ("assets/map/Ski-Touring_Map.png") as a URL valid from the current page. */
+  /** A path from the site root ("assets/map/Bike_Map_web.jpg") as a URL valid from the current page. */
   function url(path) {
     return siteUrl(path); // config.js: independent of where the site is hosted
   }

@@ -204,10 +204,9 @@
       }));
     }
 
-    // the new uphill map (day | night side by side): the public file says when it is switched on
-    let uphillDayNight = false;
+    // the uphill map: day | night side by side
     let shownMap = null;
-    const isDayNight = () => uphillDayNight && currentKind === 'uphill';
+    const isDayNight = () => currentKind === 'uphill';
     function showMap() {
       const id = isDayNight() ? 'ski-rando' : TrailService.mapIdOf(currentKind);
       if (id === shownMap) return;
@@ -284,7 +283,6 @@
       allTrails = snapshot.trails.filter(t => Network.matches(t) && t.archived !== true);
       allSectors = snapshot.sectors || [];
       rawTrails = allTrails.filter(t => TrailService.isInspected(t));   // the uphill corridors too, inspected or not
-      uphillDayNight = snapshot.uphillMap === 'day-night';
       showMap();
       lastWeather = snapshot.weather;
       if (snapshot.generatedAt) {
@@ -348,8 +346,6 @@
       await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js');
       await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js');
       if (!firebase.apps.length) firebase.initializeApp(APP_CONFIG.firebase);
-      uphillDayNight = await TrailService.loadUphillMap(firebase.firestore());
-      TrailService.useNewUphillMap(false);   // this page picks the two-half map itself (showMap)
 
       // Live updates: a status change made by a patroller shows up without a refresh
       firebase.firestore().collection('trails').onSnapshot(snapshot => {

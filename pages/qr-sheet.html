@@ -93,7 +93,6 @@
       const kinds = (cfg.inspectionKinds || []).filter(k => k !== 'downhill');   // the downhill map is too crowded for now
       $('qs-kind').innerHTML = kinds.map(k => `<option value="${k}">${esc(APP_CONFIG.trailKinds[k].label)} (${esc(cfg.name)})</option>`).join('');
       $('qs-shelters-box').hidden = !(cfg.features && cfg.features.shelters);
-      await TrailService.loadUphillMap(db);   // the new uphill map (its day half), once switched on
       const snap = await db.collection('trails').where('network', '==', net).get();
       window.__trails = []; snap.forEach(d => window.__trails.push({ id: d.id, ...d.data() }));
       window.__shelters = [];

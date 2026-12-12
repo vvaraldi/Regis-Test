@@ -42,9 +42,7 @@ const TrailAdmin = (function () {
     placing: false,    // the next click on the map sets the position
     position: null,    // { left, top } of the trail being edited
     kind: null,        // the type chosen in the editor
-    // the new uphill map (day | night), ski only: see below
-    newMapOn: false,   // is it the map in use? (config/uphill_map)
-    showNew: false,    // the editor shows it although it is not in use yet (a "Placer le jour / la nuit" button)
+    // the uphill map (day | night, the only uphill map), ski only: see below
     newPos: {},        // { day, night } of the trail being edited
     placingShift: null,   // 'day' | 'night' while the next click places on the new map
     shelter: null      // the shelter being placed on the new map
@@ -65,55 +63,14 @@ const TrailAdmin = (function () {
     return node;
   };
 
-  // The map to show: the one of the trail being edited, else of the type filter, else of the first type. Uphill trails (ski) are shown on the
-  // new day | night map once it is in use, or while they are being placed on it (as are the shelters).
+  // The map to show: the one of the trail being edited, else of the type filter, else of the first type. Uphill trails (ski) are always shown
+  // on the day | night map (as are the shelters while one is being placed).
   const shownKind = () => (state.editing ? $('tr-kind').value : (state.kindFilter || kindsOfNetwork()[0]));
   const usesNewMap = kind => state.network === 'ski' && kind === 'uphill';
   function wantedMapId() {
     if (state.network === 'ski' && state.shelter) return NEW_MAP;
     const kind = shownKind();
-    return usesNewMap(kind) && (state.newMapOn || state.showNew) ? NEW_MAP : TrailService.mapIdOf(kind);
-  }
-
-  // ---- the switch from the old uphill map to the new one -------------------------------------------------------
-  /** The places still missing on the new map: { trails: [names], shelters: [names] } */
-  function missingOnNewMap() {
-    const trails = state.trails.filter(t => Network.of(t) === 'ski' && !TrailService.isArchived(t) && TrailService.kindOf(t) === 'uphill')
-      .reduce((all, t) => all.concat(['day', 'night'].filter(s => TrailService.hasShift(t, s) && !(t.mapPos && t.mapPos[s])).map(s => `${t.name || t.id} (${TrailService.shiftOf(s).label.toLowerCase()})`)), []);
-    const shelters = state.shelters.filter(s => Network.of(s) === 'ski' && !TrailService.isArchived(s) && s.coordinates && !(s.mapPos && s.mapPos.day)).map(s => s.name || s.id);
-    return { trails, shelters };
-  }
-
-  function renderMapCard() {
-    const card = $('uphill-map-card');
-    if (!card) return;
-    card.hidden = state.network !== 'ski';
-    if (card.hidden) return;
-    const missing = missingOnNewMap(), count = missing.trails.length + missing.shelters.length;
-    const todo = count ? ` ${count} position${count > 1 ? 's' : ''} à placer sur la nouvelle carte.` : ' Toutes les positions sont placées sur la nouvelle carte.';
-    $('uphill-map-text').textContent = state.newMapOn ? `Carte des montées : la NOUVELLE carte (jour | nuit) est en ligne.${todo}` : `Carte des montées : l'ancienne carte est en ligne.${todo}`;
-    $('uphill-map-switch').textContent = state.newMapOn ? 'Revenir à l\'ancienne carte' : 'Basculer sur la nouvelle carte';
-  }
-
-  async function switchMap() {
-    const next = !state.newMapOn;
-    const missing = missingOnNewMap(), all = missing.trails.concat(missing.shelters);
-    const warning = next && all.length ? `\n\nSans repère sur la nouvelle carte tant qu'ils ne sont pas placés (${all.length}) :\n${all.slice(0, 12).join('\n')}${all.length > 12 ? '\n…' : ''}` : '';
-    if (!window.confirm((next ? 'Basculer sur la nouvelle carte des montées ? L\'équipe et le public la verront.' : 'Revenir à l\'ancienne carte des montées ?') + warning)) return;
-    const button = $('uphill-map-switch');
-    setButtonLoading(button, true, '...');
-    try {
-      await window.db.collection('config').doc('uphill_map').set({ newMap: next, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: userId });
-      state.newMapOn = next;
-      showMessage(next ? 'La nouvelle carte est en ligne (les pages publiques suivent à leur prochaine mise à jour).' : 'L\'ancienne carte est de nouveau en ligne.', 'success');
-    } catch (error) {
-      console.error('Error switching the map:', error);
-      showMessage(`Changement impossible : ${error.message || 'erreur inconnue'}`, 'error');
-    } finally {
-      setButtonLoading(button, false);
-      closeEditor();
-      renderMapCard();
-    }
+    return usesNewMap(kind) ? NEW_MAP : TrailService.mapIdOf(kind);
   }
 
   // ---- the uphill fields of the editor ---------------------------------------------------------------------------
@@ -121,7 +78,7 @@ const TrailAdmin = (function () {
     const kind = $('tr-kind').value, mine = usesNewMap(kind);
     $('tr-uphill').hidden = !mine;
     $('tr-newpos').hidden = !mine;
-    $('tr-oldpos').hidden = mine && state.newMapOn;   // the old map is no longer used
+    $('tr-oldpos').hidden = mine;   // an uphill trail is placed with the two "Placer" buttons (day, night), never with the single position
     if (!mine) return;
     const hasDay = $('tr-has-day').checked;
     $('tr-inspect').disabled = !hasDay;   // Inspections only shows the day half
@@ -132,7 +89,6 @@ const TrailAdmin = (function () {
   }
 
   function placeOnNewMap(shift) {
-    state.showNew = true;
     state.placing = true;
     state.placingShift = shift;
     refreshMap();
@@ -161,12 +117,6 @@ const TrailAdmin = (function () {
       console.error('Error loading shelters:', error);
       state.shelters = [];
     }
-    try {
-      const setting = await window.db.collection('config').doc('uphill_map').get();
-      state.newMapOn = !!setting.exists && setting.data().newMap === true;
-    } catch (error) {
-      console.error('Error reading the uphill map setting:', error);
-    }
     renderAll();
     refreshMap();
   }
@@ -187,7 +137,6 @@ const TrailAdmin = (function () {
     renderOrphanBanner();
     renderSectorPanel();
     renderShelterPanel();
-    renderMapCard();
     drawMarkers();
   }
 
@@ -296,7 +245,7 @@ const TrailAdmin = (function () {
         t.length != null && t.length !== '' ? `${t.length} km` : '-',
         TrailService.kindOf(t) === 'downhill' ? (TrailService.surfaceOf(t) ? `${TrailService.surfaceOf(t)} ac.` : '0') : '',
         TrailService.statusText(TrailService.hasShift(t, 'day') ? TrailService.statusOf(t) : (TrailService.shiftStatus(t, 'night') || 'unknown'), true),
-        mine ? (state.newMapOn ? newPlaces || '–' : `${oldPlace} · nouvelle ${newPlaces || '–'}`) : oldPlace
+        mine ? newPlaces || '–' : oldPlace
       ].forEach((text, i) => row.appendChild(el('td', i < 3 ? 'trail-wrap' : '', text)));   // name, sector and type may wrap: no sideways scrolling
       const action = el('td');
       const button = el('button', 'btn btn-secondary btn-sm', 'Modifier');
@@ -443,7 +392,7 @@ const TrailAdmin = (function () {
 
   /** The new map: every uphill trail on both halves, the shelters on the day half, the trail being edited in red */
   function drawNewMapMarkers(svg, editingId) {
-    const label = t => (t.number != null && t.number !== '' ? String(t.number) : '');
+    const label = t => TrailService.markerLabel(t);
     inNetwork().forEach(t => {
       if (TrailService.isArchived(t) || TrailService.kindOf(t) !== 'uphill' || t.id === editingId || !t.mapPos) return;
       ['day', 'night'].forEach(shift => {
@@ -510,7 +459,6 @@ const TrailAdmin = (function () {
     }
     state.shelter = null;
     renderShelterPanel();
-    renderMapCard();
     updatePlacing();
     refreshMap();
   }
@@ -578,7 +526,6 @@ const TrailAdmin = (function () {
     state.position = trail && trail.coordinates && trail.coordinates.left != null && trail.coordinates.top != null
       ? { left: trail.coordinates.left, top: trail.coordinates.top } : null;
     state.kind = kind;
-    state.showNew = false;
     state.placingShift = null;
     state.shelter = null;
     state.newPos = Object.assign({}, trail && trail.mapPos);
@@ -625,7 +572,6 @@ const TrailAdmin = (function () {
     state.placing = false;
     state.position = null;
     state.newPos = {};
-    state.showNew = false;
     state.placingShift = null;
     state.shelter = null;
     $('trail-editor').hidden = true;
@@ -638,7 +584,6 @@ const TrailAdmin = (function () {
   function onKindChange(kind) {
     const previousMap = TrailService.mapIdOf(state.kind);
     state.kind = kind;
-    state.showNew = false;
     state.placingShift = null;
     fillDifficulty(kind, $('tr-difficulty').value);
     fillSubtype(kind, state.editing && state.editing.trail, false);   // the saved category if the trail is of that kind, else the default
@@ -717,6 +662,7 @@ const TrailAdmin = (function () {
           modifiedAt: stamp, modifiedBy: userId
         };
         update.sector = sector === '' ? del : sector;
+        if (mine) delete update.coordinates;   // an uphill trail is placed by mapPos (day, night); the old single position is left as it is
         Object.assign(update, {
           hasDay: mine ? hasDay : del, hasNight: mine ? hasNight : del, hasFoot: mine ? hasFoot : del,
           inspect: mine ? hasDay && $('tr-inspect').checked : del,
@@ -732,7 +678,7 @@ const TrailAdmin = (function () {
         if (kind === 'downhill') { data.trailType = subtype; if (surface !== null) data.surfaceAcres = surface; }
         if (kind === 'lift') data.liftType = subtype;
         if (sector !== '') data.sector = sector;
-        if (state.position) data.coordinates = { left: state.position.left, top: state.position.top };
+        if (state.position && !mine) data.coordinates = { left: state.position.left, top: state.position.top };
         if (mine) Object.assign(data, { hasDay, hasNight, hasFoot, inspect: hasDay && $('tr-inspect').checked });
         if (Object.keys(places).length) data.mapPos = places;
         await window.db.collection('trails').doc(savedId).set(data);
@@ -757,7 +703,7 @@ const TrailAdmin = (function () {
     const next = index >= 0 ? rows[index + 1] : null;
     if (!next) { showMessage('C\'était le dernier sentier de la liste.', 'info'); return; }
     startEdit(next);
-    if (usesNewMap(TrailService.kindOf(next)) && state.newMapOn) {
+    if (usesNewMap(TrailService.kindOf(next))) {
       const missing = ['day', 'night'].find(s => TrailService.hasShift(next, s) && !(next.mapPos && next.mapPos[s]));
       if (missing) placeOnNewMap(missing);
       return;
@@ -1000,7 +946,6 @@ const TrailAdmin = (function () {
     $('tr-place').addEventListener('click', () => {
       const wasNew = !!state.placingShift;
       state.placingShift = null;
-      state.showNew = false;
       state.placing = wasNew ? true : !state.placing;
       refreshMap();
       updatePlacing();
@@ -1009,7 +954,6 @@ const TrailAdmin = (function () {
     $('tr-place-night').addEventListener('click', () => placeOnNewMap('night'));
     $('tr-clear-new').addEventListener('click', () => { state.newPos = {}; state.placing = false; state.placingShift = null; syncUphill(); updatePlacing(); drawMarkers(); });
     ['tr-has-day', 'tr-has-night', 'tr-has-foot'].forEach(id => $(id).addEventListener('change', syncUphill));
-    $('uphill-map-switch').addEventListener('click', switchMap);
     $('tr-clear').addEventListener('click', () => { state.position = null; state.placing = false; syncPosition(); updatePlacing(); drawMarkers(); });
     $('tr-cancel').addEventListener('click', closeEditor);
     $('tr-save').addEventListener('click', () => save(false));
