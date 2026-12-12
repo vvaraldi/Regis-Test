@@ -49,7 +49,9 @@
     if (entry.trailKind === 'lift' && !/^(remontée|tapis)/i.test(name)) label = (entry.liftType === 'tapis' ? 'Tapis magique ' : 'Remontée ') + label;
     if (entry.trailType === 'sousbois') label += ' (sous-bois)';
     if (entry.trailType === 'parc') label += ' (parc à neige)';
-    if (entry.shift) label += { night: ' (nuit)', foot: ' (pédestre)', day: ' (jour)' }[entry.shift] || '';   // uphill trails with several statuses
+    // an uphill trail always says which status changed: "(jour)", "(nuit)" or "(pédestre)" (no shift = the day status, as in the data)
+    const shift = entry.shift || (entry.trailKind === 'uphill' ? 'day' : null);
+    if (shift) label += { night: ' (nuit)', foot: ' (pédestre)', day: ' (jour)' }[shift] || '';
     return label;
   }
 
