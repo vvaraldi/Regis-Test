@@ -1422,26 +1422,6 @@
         <a class="btn btn-secondary btn-sm" href="qr-sheet.html">🔳 Ouvrir la planche à imprimer</a>
       </div>
 
-      <div class="data-export-section links-card" id="links-lifts-card" hidden>
-        <div class="data-export-section__header">
-          <span>🚠</span>
-          <h3>Code QR des remontées</h3>
-        </div>
-        <p class="data-export-section__description">
-          Page Remontées (état des remontées). Imprimez le code QR pour l'afficher à quelques endroits : un scan l'ouvre directement (connexion à Regis requise).
-        </p>
-        <div class="links-qr">
-          <div class="links-qr__image" id="links-lifts-qr" aria-label="Code QR de la page Remontées"></div>
-          <div class="links-qr__side">
-            <div class="links-row">
-              <a class="links-url" id="link-lifts" target="_blank" rel="noopener"></a>
-              <button class="btn btn-secondary btn-sm" type="button" data-copy="link-lifts">📋 Copier</button>
-            </div>
-            <a class="btn btn-secondary btn-sm" id="links-lifts-qr-download" download="qrcode-remontees.svg" hidden>⬇️ Télécharger le code QR</a>
-          </div>
-        </div>
-      </div>
-
     </div>
   </main>
 
@@ -1663,7 +1643,7 @@
       }
     }
 
-    function setupLinksTab(showVolunteers, showLifts) {
+    function setupLinksTab(showVolunteers) {
       const status = document.getElementById('link-public-status');
       status.href = status.textContent = pageLink('public-status.html');
       const list = document.getElementById('link-public-list');
@@ -1676,15 +1656,6 @@
         const volunteer = document.getElementById('link-volunteer');
         volunteer.href = volunteer.textContent = link;
         drawLinkQr(link, 'links-volunteer-qr', 'links-volunteer-qr-download');
-      }
-
-      // Remontées (ski): the lifts page, to print and scan
-      document.getElementById('links-lifts-card').hidden = !showLifts;
-      if (showLifts) {
-        const lifts = pageLink('meteo-lifts.html');
-        const a = document.getElementById('link-lifts');
-        a.href = a.textContent = lifts;
-        drawLinkQr(lifts, 'links-lifts-qr', 'links-lifts-qr-download');
       }
 
       document.querySelectorAll('[data-copy]').forEach(btn => {
@@ -3166,7 +3137,7 @@ Marie Tremblay,marie.tremblay@example.com,MotDePasse456,admin,,true,true,true,fa
             document.getElementById('volunteers-tab-btn').style.display = '';
             loadVolunteersTab();
           }
-          setupLinksTab(bikeAdmin, isCurrentUserSystemAdmin || myNetworks().includes('ski'));
+          setupLinksTab(bikeAdmin);
           document.getElementById('volunteers-select-all').addEventListener('change', (e) => toggleAllVolunteers(e.target.checked));
           document.getElementById('delete-selected-volunteers-btn').addEventListener('click', deleteSelectedVolunteers);
           document.getElementById('delete-all-volunteers-btn').addEventListener('click', deleteAllVolunteers);

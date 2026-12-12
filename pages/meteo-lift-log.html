@@ -27,6 +27,7 @@
     .ll-empty { color: var(--theme-text-secondary); }
     .ll-problem { color: var(--color-danger, #b91c1c); }
     .ll-when { white-space: nowrap; }
+    .ll-qr { display: flex; justify-content: flex-end; margin-bottom: 0.5rem; }
   </style>
 </head>
 <body data-theme="light" data-module="meteo" data-nav="meteo" data-feature="weather" data-page="meteo-lift-log">
@@ -38,6 +39,10 @@
   <main id="main-content" class="main" style="display: none;">
     <h1 class="sr-only">Admin remontées</h1>   <!-- the page title for assistive technology (no visible change) -->
     <section class="content-section">
+      <div class="ll-qr">
+        <!-- QR code of the Remontées page, to print and display: a scan opens the page (sign-in required) -->
+        <a class="btn btn-secondary btn-sm" id="lifts-qr-download" download="qrcode-remontees.svg" title="Code QR de la page Remontées, à imprimer et afficher" hidden>⬇️ Télécharger le code QR</a>
+      </div>
       <div class="section-card">
         <div class="section-card__header"><h2 class="section-card__title" id="log-title">🚠 Historique des remontées</h2></div>
         <div class="section-card__body">
@@ -93,6 +98,7 @@
   <script src="../js/core/auth.js"></script>
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/services/lift-service.js"></script>
+  <script src="../js/vendor/qrcode.js"></script>   <!-- qrcode-generator 1.4.4 (MIT), for the QR code of the Remontées page -->
   <script>
     // Remontées & Météo > Admin remontées (administrators), read only: what happened to the lifts. Two views of the same period:
     // "Incidents" (from the first code other than Vert to the Vert or Rouge that ends it, with the duration) and "Journal" (every line:
@@ -244,7 +250,19 @@
       render();
     }
 
+    /** The QR code of the Remontées page (same folder as this page), offered as an SVG download */
+    function setupLiftsQr() {
+      const download = el('lifts-qr-download');
+      if (typeof qrcode !== 'function') return;   // library not loaded: no button
+      const qr = qrcode(0, 'M');
+      qr.addData(new URL('meteo-lifts.html', window.location.href).href);
+      qr.make();
+      download.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }));
+      download.hidden = false;
+    }
+
     function initLiftLog() {
+      setupLiftsQr();
       ['f-lift', 'f-code', 'f-mechanic', 'f-type'].forEach(id => el(id).addEventListener('change', render));
       document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; render(); }));
       el('log-tbody').addEventListener('click', e => { const b = e.target.closest('[data-detail]'); if (!b) return; const id = b.dataset.detail; if (open.has(id)) open.delete(id); else open.add(id); render(); });
