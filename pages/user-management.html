@@ -1152,6 +1152,9 @@
 
         <div class="export-status" id="export-status"></div>
       </div>
+
+      <!-- Reports marked as deleted: restore or erase for good (js/admin/hidden-reports.js) -->
+      <div class="data-export-section mt-6" id="hidden-reports"></div>
     </div>
 
     <!-- TAB: PUBLIC STATUS (system admin): the schedule of the function that rewrites the public status file -->
@@ -1566,6 +1569,8 @@
   <script src="../js/admin/notice-admin.js"></script>
   <script src="../js/admin/user-reset.js"></script>
   <script src="../js/admin/user-email.js"></script>
+  <script src="../js/services/photo-service.js"></script>
+  <script src="../js/admin/hidden-reports.js"></script>
   <!-- QR code drawing for the "Liens et astuces" tab (qrcode-generator 1.4.4, MIT, bundled) -->
   <script src="../js/vendor/qrcode.js"></script>
 
@@ -1617,6 +1622,7 @@
       document.querySelectorAll('.admin-tab-content').forEach(content => {
         content.classList.toggle('is-active', content.id === `${tabName}-tab`);
       });
+      if (tabName === 'data') HiddenReports.show(document.getElementById('hidden-reports'), currentUserData);
     }
 
     // ========================================

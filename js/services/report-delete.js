@@ -4,9 +4,9 @@
  * Nothing is erased: the report is only MARKED
  *   deleted: true, deletedAt, deletedBy, deletedByName
  * and every page leaves marked reports out (lists, maps, dashboards, statistics, medals, exports, printed sheets), for
- * everybody, the system admin included. Only an admin or a system admin deletes. There is no way to bring a report back from
- * the app yet (the "Gestion de données" tab will come later). The system admin's purge of old records and the nightly backup
- * still include the marked reports, and their photos stay in Storage.
+ * everybody, the system admin included. Only an admin or a system admin deletes. Only the system admin sees the marked reports
+ * again, to restore them or to erase them for good: Administration > Données, "Rapports supprimés" (js/admin/hidden-reports.js).
+ * Until then, the purge of old records and the nightly backup still include them, and their photos stay in Storage.
  * The open / closed status of a trail never changes. Infractions are not concerned.
  */
 const ReportDelete = (() => {
@@ -60,6 +60,6 @@ const ReportDelete = (() => {
     return true;
   }
 
-  return { CONFIRM, isDeleted, live, allowed, remove };
+  return { CONFIRM, isDeleted, live, allowed, remove, resetMedal };
 })();
 if (typeof window !== 'undefined') window.ReportDelete = ReportDelete;
