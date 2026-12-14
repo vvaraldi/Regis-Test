@@ -244,6 +244,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
@@ -268,7 +269,6 @@
     let sortDirection = 'desc';
     let filtersVisible = true;
     let isAdmin = false;
-    let isSystemAdmin = false; // deleting an inspection is reserved to the system admin
 
     // Elements
     const tableBody = document.getElementById('inspections-table');
@@ -288,7 +288,6 @@
         requiredPermission: 'allowInspection',
         onAuthenticated: async (userData) => {
           isAdmin = userData.role === 'admin' || userData.role === 'system_admin';
-          isSystemAdmin = userData.role === 'system_admin';
           // Show admin nav links if user is admin
           if (isAdmin) {
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(el => el.style.display = '');
@@ -360,7 +359,7 @@
 
         // Load trail inspections
         const trailInspSnap = await readInspections('trail_inspections');
-        const trailInsp = trailInspSnap.docs.filter(doc => trails.has(doc.data().trail_id)).map(doc => { // this activity's trails only
+        const trailInsp = ReportDelete.live(trailInspSnap.docs).filter(doc => trails.has(doc.data().trail_id)).map(doc => { // this activity's trails only
           const d = doc.data();
           const trail = trails.get(d.trail_id);
           return {
@@ -383,7 +382,7 @@
 
         // Load shelter inspections
         const shelterInspDocs = shelters.size ? (await readInspections('shelter_inspections')).docs : [];
-        const shelterInsp = shelterInspDocs.filter(doc => shelters.has(doc.data().shelter_id)).map(doc => { // this activity's shelters only
+        const shelterInsp = ReportDelete.live(shelterInspDocs).filter(doc => shelters.has(doc.data().shelter_id)).map(doc => { // this activity's shelters only
           const d = doc.data();
           const shelter = shelters.get(d.shelter_id);
           return {
@@ -631,7 +630,7 @@
           <td>${escapeHtml(insp.inspector || 'Inconnu')}</td>
           <td>${conditionBadge}</td>
           <td><span class="badge badge-secondary">📷 ${photoCount}</span></td>
-          <td><div class="action-btns"><button class="btn btn-sm btn-primary" onclick="viewDetails('${insp.id}')" title="Voir détails">👁️</button>${isSystemAdmin ? `<button class="btn btn-sm btn-danger" onclick="deleteInspection('${insp.id}', event)" title="Supprimer">🗑️</button>` : ''}</div></td>
+          <td><div class="action-btns"><button class="btn btn-sm btn-primary" onclick="viewDetails('${insp.id}')" title="Voir détails">👁️</button>${isAdmin ? `<button class="btn btn-sm btn-danger" onclick="deleteInspection('${insp.id}', event)" title="Supprimer">🗑️</button>` : ''}</div></td>
         </tr>`;
       }).join('');
 
@@ -781,83 +780,27 @@
     }
 
     let deleteInProgress = false;
-    
+
+    // "Supprimer" (admins): the inspection is only marked as deleted - see js/services/report-delete.js
     async function deleteInspection(id, event) {
-      console.log('=== DELETE CALLED ===', id, 'deleteInProgress:', deleteInProgress);
-      
-      // Prevent double-click and event bubbling
-      if (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-        // Disable the button immediately
-        if (event.target) {
-          event.target.disabled = true;
-        }
-      }
-      
-      // Prevent multiple simultaneous deletes
-      if (deleteInProgress) {
-        console.log('Delete already in progress, aborting');
-        return;
-      }
-      
-      if (!isSystemAdmin) {
-        console.log('Not system admin, aborting');
-        return;
-      }
-      
+      if (event) { event.preventDefault(); event.stopPropagation(); }
       const insp = allInspections.find(i => i.id === id);
-      if (!insp) {
-        console.log('Inspection not found:', id);
-        alert('Inspection non trouvée');
-        return;
-      }
-
-      const locationName = insp.location || 'lieu inconnu';
-      console.log('Showing confirm for:', locationName);
-      
-      if (!confirm(`Êtes-vous sûr de vouloir supprimer cette inspection de "${locationName}"?\n\nCette action est irréversible.`)) {
-        // Cancelled: re-enable button
-        if (event && event.target) {
-          event.target.disabled = false;
-        }
-        return;
-      }
-      
-      // Set flag to prevent double execution
+      if (!insp || deleteInProgress) return;
       deleteInProgress = true;
-      console.log('Starting deletion...');
-
       try {
         const collection = insp.type === 'trail' ? 'trail_inspections' : 'shelter_inspections';
-        console.log('Deleting from collection:', collection);
-        
-        // Delete photos from storage; a missing file never blocks deleting the document.
-        const photoResult = await PhotoService.deletePhotos(insp.photos);
-        console.log('Photos supprimées:', photoResult.deleted, '- échecs:', photoResult.failed);
-
-        // Delete document
-        console.log('Deleting document:', id);
-        await db.collection(collection).doc(id).delete();
-        console.log('Document deleted successfully');
-
-        // Update local state
+        if (!await ReportDelete.remove(db, firebase, { collection, id, data: insp.raw }, currentUserData)) return;
         allInspections = allInspections.filter(i => i.id !== id);
-        filteredInspections = filteredInspections.filter(i => i.id !== id);
-        updateDisplay();
-
-        // Show success toast instead of alert
-        showToast('Inspection supprimée avec succès', 'success');
+        applyFilters();
+        showToast('Inspection supprimée', 'success');
       } catch (e) {
         console.error('Error deleting:', e);
         showToast('Erreur lors de la suppression: ' + e.message, 'error');
       } finally {
         deleteInProgress = false;
-        console.log('Delete process finished');
       }
     }
-    
+
     // showToast and escapeHtml are now provided by utils.js
 
     // Photo location modal: js/services/photo-map-modal.js (shared with inspection-dashboard.html,

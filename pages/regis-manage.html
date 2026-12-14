@@ -238,6 +238,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/status-service.js"></script>
@@ -339,7 +340,7 @@
         const ids = new Set(trails.map(t => t.id));
         const seasonStart = firebase.firestore.Timestamp.fromDate(Network.seasonStart());
         const snap = await db.collection('trail_inspections').where('date', '>=', seasonStart).orderBy('date', 'desc').get();
-        snap.forEach(doc => { const d = doc.data(); if (!ids.has(d.trail_id)) return; inspectionsById[doc.id] = { id: doc.id, ...d }; if (!lastInspection[d.trail_id]) lastInspection[d.trail_id] = inspectionsById[doc.id]; });
+        ReportDelete.live(snap.docs).forEach(doc => { const d = doc.data(); if (!ids.has(d.trail_id)) return; inspectionsById[doc.id] = { id: doc.id, ...d }; if (!lastInspection[d.trail_id]) lastInspection[d.trail_id] = inspectionsById[doc.id]; });
       } catch (e) { console.warn('Régis gère: the inspections could not be read.', e); }
     }
 
@@ -391,7 +392,7 @@
         const r = recOf(tr);
         if (r && r.inspectionId && !inspectionsById[r.inspectionId]) {
           db.collection('trail_inspections').doc(r.inspectionId).get().then(d => {
-            if (d.exists) { const data = { id: r.inspectionId, ...d.data() }; inspectionsById[r.inspectionId] = data; if (!lastInspection[tr.id] || toDate(data.date) > toDate(lastInspection[tr.id].date)) lastInspection[tr.id] = data; render(); }
+            if (d.exists && !ReportDelete.isDeleted(d.data())) { const data = { id: r.inspectionId, ...d.data() }; inspectionsById[r.inspectionId] = data; if (!lastInspection[tr.id] || toDate(data.date) > toDate(lastInspection[tr.id].date)) lastInspection[tr.id] = data; render(); }
           }).catch(() => {});
         }
       });

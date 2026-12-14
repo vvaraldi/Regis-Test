@@ -77,7 +77,8 @@ const ReportPeek = (function () {
   async function getDoc(collection, id) {
     try {
       const snap = await db.collection(collection).doc(id).get();
-      return snap.exists ? snap.data() : null;
+      const data = snap.exists ? snap.data() : null;
+      return data && data.deleted !== true ? data : null;   // a deleted report is shown as no longer available
     } catch (e) {
       console.warn('Jobs: could not read', collection, id, e);
       return null;

@@ -113,7 +113,7 @@ const Badges = (function () {
       .where('date', '>=', firebase.firestore.Timestamp.fromDate(from))
       .where('date', '<=', firebase.firestore.Timestamp.fromDate(range.end)).get();
     const rows = [];
-    snap.forEach(doc => rows.push(doc.data()));
+    snap.forEach(doc => { const d = doc.data(); if (d.deleted !== true) rows.push(d); });   // a deleted report does not count
     return rows;
   }
 

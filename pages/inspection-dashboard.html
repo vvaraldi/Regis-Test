@@ -246,6 +246,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
 <script src="../js/services/status-service.js"></script>
@@ -326,7 +327,7 @@
         // Load trail inspections (most recent per trail)
         const trailInspSnap = await db.collection('trail_inspections').where('date', '>=', seasonStart).orderBy('date', 'desc').get();
         trailInspections = {};
-        trailInspSnap.forEach(doc => {
+        ReportDelete.live(trailInspSnap.docs).forEach(doc => {
           const data = doc.data();
           if (!trailIds.has(data.trail_id)) return;
           if (!trailInspections[data.trail_id]) trailInspections[data.trail_id] = { id: doc.id, ...data };
@@ -336,7 +337,7 @@
         shelterInspections = {};
         if (shelterIds.size) {
           const shelterInspSnap = await db.collection('shelter_inspections').where('date', '>=', seasonStart).orderBy('date', 'desc').get();
-          shelterInspSnap.forEach(doc => {
+          ReportDelete.live(shelterInspSnap.docs).forEach(doc => {
             const data = doc.data();
             if (!shelterIds.has(data.shelter_id)) return;
             if (!shelterInspections[data.shelter_id]) shelterInspections[data.shelter_id] = { id: doc.id, ...data };
@@ -666,7 +667,7 @@
         // Trail inspections - of the kind shown (Montée / Descente), like the map and the stats
         const kindTrails = visibleTrails();
         const trailSnap = await db.collection('trail_inspections').where('date', '>=', firebase.firestore.Timestamp.fromDate(sevenDaysAgo)).orderBy('date', 'desc').limit(50).get();
-        trailSnap.forEach(doc => {
+        ReportDelete.live(trailSnap.docs).forEach(doc => {
           const d = doc.data();
           const trail = kindTrails.find(t => t.id === d.trail_id);
           if (!trail) return; // another activity's trail, or the other kind's
@@ -677,7 +678,7 @@
         // the kind shown on that map (Montée), not to the other one.
         if (allShelters.length && TrailService.mapIdOf(currentKind) === TrailService.mainMapId()) {
           const shelterSnap = await db.collection('shelter_inspections').where('date', '>=', firebase.firestore.Timestamp.fromDate(sevenDaysAgo)).orderBy('date', 'desc').limit(50).get();
-          shelterSnap.forEach(doc => {
+          ReportDelete.live(shelterSnap.docs).forEach(doc => {
             const d = doc.data();
             const shelter = allShelters.find(s => s.id === d.shelter_id);
             if (!shelter) return;

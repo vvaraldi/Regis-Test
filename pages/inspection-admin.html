@@ -273,6 +273,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/services/storage-cleanup.js"></script>
@@ -440,7 +441,7 @@
           .where('date', '>=', firebase.firestore.Timestamp.fromDate(seasonStart))
           .where('date', '<=', firebase.firestore.Timestamp.fromDate(seasonEnd))
           .get();
-        trailInspections = trailInspSnap.docs.filter(doc => {
+        trailInspections = ReportDelete.live(trailInspSnap.docs).filter(doc => {
           const t = trails.get(doc.data().trail_id);
           return t && TrailService.kindOf(t) === Kind.current();
         }).map(doc => { // this activity's trails of the shown kind only
@@ -463,7 +464,7 @@
               .where('date', '<=', firebase.firestore.Timestamp.fromDate(seasonEnd))
               .get()).docs
           : [];
-        shelterInspections = shelterInspDocs.filter(doc => shelters.has(doc.data().shelter_id)).map(doc => { // this activity's shelters only
+        shelterInspections = ReportDelete.live(shelterInspDocs).filter(doc => shelters.has(doc.data().shelter_id)).map(doc => { // this activity's shelters only
           const d = doc.data();
           return {
             id: doc.id,
@@ -752,16 +753,17 @@
           db.collection('inspectors').get()
         ]);
         
+        const trailReports = ReportDelete.live(trailInspSnap.docs), shelterReports = ReportDelete.live(shelterInspSnap.docs);
         let totalPhotos = 0;
-        trailInspSnap.forEach(doc => {
+        trailReports.forEach(doc => {
           totalPhotos += PhotoService.photosFrom(doc.data()).length;
         });
-        shelterInspSnap.forEach(doc => {
+        shelterReports.forEach(doc => {
           totalPhotos += PhotoService.photosFrom(doc.data()).length;
         });
         
-        document.getElementById('db-trail-inspections').textContent = trailInspSnap.size;
-        document.getElementById('db-shelter-inspections').textContent = shelterInspSnap.size;
+        document.getElementById('db-trail-inspections').textContent = trailReports.length;
+        document.getElementById('db-shelter-inspections').textContent = shelterReports.length;
         document.getElementById('db-trails').textContent = trailsSnap.size;
         document.getElementById('db-shelters').textContent = sheltersSnap.size;
         document.getElementById('db-inspectors').textContent = inspectorsSnap.size;

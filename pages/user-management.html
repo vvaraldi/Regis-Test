@@ -1545,6 +1545,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/volunteer-limits.js"></script>
   <script src="../js/services/weather-service.js"></script>
@@ -2601,7 +2602,7 @@
           let data = [];
           try {
             const snap = await db.collection('trail_inspections').where('date', '>=', startTimestamp).orderBy('date', 'desc').get();
-            data = snap.docs.map(doc => ({ id: doc.id, ...formatDocumentDates(doc.data()) }));
+            data = ReportDelete.live(snap.docs).map(doc => ({ id: doc.id, ...formatDocumentDates(doc.data()) }));
           } catch(e) {}
           data = data.filter(inNetwork);
           data.forEach(d => { if (d.inspector_id && !d.inspector_name) d.inspector_name = inspectorsMap.get(d.inspector_id) || d.inspector_id; });
@@ -2613,7 +2614,7 @@
           showExportStatus('Chargement inspections abris...', 'info');
           try {
             const snap = await db.collection('shelter_inspections').where('date', '>=', startTimestamp).orderBy('date', 'desc').get();
-            const data = snap.docs.map(doc => ({ id: doc.id, ...formatDocumentDates(doc.data()) })).filter(inNetwork);
+            const data = ReportDelete.live(snap.docs).map(doc => ({ id: doc.id, ...formatDocumentDates(doc.data()) })).filter(inNetwork);
             data.forEach(d => { if (d.inspector_id && !d.inspector_name) d.inspector_name = inspectorsMap.get(d.inspector_id) || d.inspector_id; });
             exportResult.shelterInspections = data;
             exportResult.summary.shelterInspectionsCount = data.length;
@@ -2635,7 +2636,7 @@
           showExportStatus('Chargement signalisations...', 'info');
           try {
             const snap = await db.collection('signalisations').where('createdAt', '>=', startTimestamp).orderBy('createdAt', 'desc').get();
-            const data = snap.docs.map(doc => ({ id: doc.id, ...formatDocumentDates(doc.data()) })).filter(inNetwork);
+            const data = ReportDelete.live(snap.docs).map(doc => ({ id: doc.id, ...formatDocumentDates(doc.data()) })).filter(inNetwork);
             data.forEach(d => { if (d.inspectorId && !d.inspectorName) d.inspectorName = inspectorsMap.get(d.inspectorId) || d.inspectorId; });
             exportResult.signalisations = data;
             exportResult.summary.signalisationsCount = data.length;

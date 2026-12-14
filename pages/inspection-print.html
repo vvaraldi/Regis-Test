@@ -111,6 +111,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/map-service.js"></script>
   <script src="../js/services/photo-map-modal.js"></script>
@@ -181,8 +182,8 @@
         const since = loadedFull ? null : firebase.firestore.Timestamp.fromDate(Network.seasonStart());
         const read = name => (since ? db.collection(name).where('date', '>=', since).orderBy('date', 'desc') : db.collection(name)).get();
         const when = d => (d.date && d.date.toDate ? d.date.toDate() : new Date(d.date));
-        const trailDocs = (await read('trail_inspections')).docs.filter(doc => trails.has(doc.data().trail_id));
-        const shelterDocs = shelters.size ? (await read('shelter_inspections')).docs.filter(doc => shelters.has(doc.data().shelter_id)) : [];
+        const trailDocs = ReportDelete.live((await read('trail_inspections')).docs).filter(doc => trails.has(doc.data().trail_id));
+        const shelterDocs = shelters.size ? ReportDelete.live((await read('shelter_inspections')).docs).filter(doc => shelters.has(doc.data().shelter_id)) : [];
         inspections = [
           ...trailDocs.map(doc => { const d = doc.data(); return { id: doc.id, type: 'trail', locationId: d.trail_id, location: (trails.get(d.trail_id) || {}).name || 'Sentier inconnu', date: when(d), inspector: d.inspector_name || names.get(d.inspector_id) || 'Inconnu', condition: d.condition || 'unknown', trail_status: d.trail_status, snow_condition: d.snow_condition, issues: d.issues || [], notes: d.notes || '', photos: PhotoService.photosFrom(d), raw: d }; }),
           ...shelterDocs.map(doc => { const d = doc.data(); return { id: doc.id, type: 'shelter', locationId: d.shelter_id, location: (shelters.get(d.shelter_id) || {}).name || 'Abri inconnu', date: when(d), inspector: d.inspector_name || names.get(d.inspector_id) || 'Inconnu', condition: d.condition || 'unknown', cleanliness: d.cleanliness, accessibility: d.accessibility, cleanliness_details: d.cleanliness_details, accessibility_details: d.accessibility_details, issues: d.issues || [], notes: d.notes || '', photos: PhotoService.photosFrom(d), raw: d }; })

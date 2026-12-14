@@ -187,6 +187,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/map-service.js"></script>
   <script src="../js/services/photo-map-modal.js"></script>
@@ -316,7 +317,7 @@
         // Active reports = not archived (read in date order, the archived ones left out here: no index needed)
         const snap = await db.collection('signalisations').orderBy('createdAt', 'desc').get();
         reportsData = [];
-        snap.forEach(doc => {
+        ReportDelete.live(snap.docs).forEach(doc => {
           const data = { id: doc.id, ...doc.data() };
           if (data.archived !== true && Network.matches(data)) reportsData.push(data); // this activity's reports only
         });

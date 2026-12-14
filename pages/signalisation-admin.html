@@ -58,7 +58,7 @@
     .detail-modal__close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--theme-text-secondary); }
     .detail-modal__body { padding: 1rem; overflow-y: auto; flex: 1; }
     .detail-modal__footer { display: flex; gap: 1rem; justify-content: space-between; padding: 1rem; border-top: 1px solid var(--theme-border); align-items: center; }
-    .detail-modal__actions { display: flex; gap: 0.5rem; }
+    .detail-modal__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
   </style>
 </head>
 <body data-theme="light" data-module="signalisation" data-nav="signalisation" data-page="signalisation-admin">
@@ -175,6 +175,7 @@
           <label><input type="checkbox" id="modal-archived"> Archivé</label>
         </div>
         <div class="detail-modal__actions">
+          <button class="btn btn-danger" id="modal-delete" onclick="deleteReport()">🗑️ Supprimer</button>
           <button class="btn btn-primary" id="modal-save" onclick="saveChanges()">💾 Enregistrer</button>
           <button class="btn btn-secondary" onclick="closeModal()">Fermer</button>
         </div>
@@ -190,6 +191,7 @@
   <script src="../js/core/ui.js"></script>
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/map-service.js"></script>
   <script src="../js/services/photo-map-modal.js"></script>
@@ -326,7 +328,7 @@
         const snap = await db.collection('signalisations').orderBy('createdAt', 'desc').get();
         
         reportsData = [];
-        snap.forEach(doc => {
+        ReportDelete.live(snap.docs).forEach(doc => {
           const data = { id: doc.id, ...doc.data() };
           if (!Network.matches(data)) return; // this activity's reports only
           if (!showArchived && data.archived === true) return;
@@ -483,6 +485,7 @@
         place: { sector: r.sector, trail: r.trail, trailId: r.trailId }, issues: [], notes: r.comments || '' }).catch(e => console.warn('Jobs:', e));
       document.getElementById('modal-save').style.display = isAdminUser ? '' : 'none';
       document.getElementById('modal-archived-box').style.display = isAdminUser ? '' : 'none';
+      document.getElementById('modal-delete').style.display = isAdminUser ? '' : 'none';
       if (isAdminUser) {
         document.getElementById('admin-duration').value = r.duration === 'temporary' ? 'temporary' : 'permanent';   // an admin can swap permanent / temporary
         fillLocationEditor(r);
@@ -582,6 +585,21 @@
       } catch (e) {
         console.error('Error saving:', e);
         showToast('Erreur lors de l\'enregistrement', 'error');
+      }
+    }
+
+    // "Supprimer" (admins): the report is only marked as deleted - see js/services/report-delete.js
+    async function deleteReport() {
+      const report = reportsData.find(rep => rep.id === currentReportId);
+      if (!report) return;
+      try {
+        if (!await ReportDelete.remove(db, firebase, { collection: 'signalisations', id: report.id, data: report }, currentUserData)) return;
+        showToast('Rapport supprimé', 'success');
+        closeModal();
+        await loadReports();
+      } catch (e) {
+        console.error('Error deleting:', e);
+        showToast('Erreur lors de la suppression', 'error');
       }
     }
 

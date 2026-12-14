@@ -163,6 +163,7 @@
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
   <script src="../js/utils/photo-picker.js"></script>
+  <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/map-service.js"></script>
   <script src="../js/services/photo-map-modal.js"></script>
@@ -305,7 +306,7 @@
 
         // This activity's reports of the view shown only (an unplaceable old report stays in both)
         const mine = [];
-        snap.forEach(doc => { if (Network.matches(doc.data())) mine.push({ id: doc.id, ...doc.data() }); });
+        ReportDelete.live(snap.docs).forEach(doc => { if (Network.matches(doc.data())) mine.push({ id: doc.id, ...doc.data() }); });
         SectorService.inKinds(sectors, allTrails, mine, TrailService.viewKinds()).forEach(data => {
           userReports.push(data);
 

@@ -122,7 +122,7 @@ const SeasonSummaryView = (function () {
     async function loadSeason(b) {
       const ts = d => firebase.firestore.Timestamp.fromDate(d);
       const between = (name, field) => db.collection(name).where(field, '>=', ts(b.start)).where(field, '<=', ts(b.end)).get()
-        .then(snap => snap.docs.map(d => Object.assign({ id: d.id }, d.data())))
+        .then(snap => snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(r => r.deleted !== true))
         .catch(e => { console.warn('Bilan: could not read ' + name, e); return null; });
       const ids = new Set(trailList.map(t => t.id));
       const shelterIds = new Set((await shelterList()).map(s => s.id));
