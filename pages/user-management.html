@@ -1444,7 +1444,7 @@
             <div class="form-group">
               <label class="form-label form-label--required" for="user-email">Courriel</label>
               <input type="email" class="form-input" id="user-email" required>
-              <span class="form-hint" id="user-email-hint" style="display: none;">Le courriel est l'identifiant de connexion : il ne peut pas être modifié ici.</span>
+              <span class="form-hint" id="user-email-hint" style="display: none;"></span>
             </div>
           </div>
 
@@ -1565,6 +1565,7 @@
   <script src="../js/services/message-service.js"></script>
   <script src="../js/admin/notice-admin.js"></script>
   <script src="../js/admin/user-reset.js"></script>
+  <script src="../js/admin/user-email.js"></script>
   <!-- QR code drawing for the "Liens et astuces" tab (qrcode-generator 1.4.4, MIT, bundled) -->
   <script src="../js/vendor/qrcode.js"></script>
 
@@ -2204,8 +2205,12 @@
       document.getElementById('user-id').value = userId;
       document.getElementById('user-name').value = user.name || '';
       document.getElementById('user-email').value = user.email || '';
-      // The email is the login: changing it here would only change the profile, not the login
-      document.getElementById('user-email').readOnly = true;
+      // The email is the login: changing it goes through the server (js/admin/user-email.js). Never one's own.
+      const self = userId === currentUser.uid;
+      document.getElementById('user-email').readOnly = self;
+      document.getElementById('user-email-hint').textContent = self
+        ? 'Le courriel est votre identifiant de connexion : un autre administrateur peut le changer.'
+        : 'Identifiant de connexion. Le modifier change aussi la connexion ; le compte, ses rapports et ses accès sont conservés.';
       document.getElementById('user-email-hint').style.display = '';
       document.getElementById('user-phone').value = user.phone || '';
       document.getElementById('user-role').value = user.role || 'inspector';
@@ -2288,9 +2293,23 @@
         return;
       }
 
+      // A new sign-in address for an existing account: asked first
+      const before = isNew ? null : users.find(u => u.id === userId);
+      const newEmail = !isNew && userId !== currentUser.uid && before && userData.email.toLowerCase() !== String(before.email || '').toLowerCase();
+      if (newEmail && !window.confirm(UserEmail.question(userData.name, before.email, userData.email.toLowerCase()))) return;
+
       setButtonLoading(btn, true, 'Enregistrement...');
 
       try {
+        // the address first: if it is refused, nothing at all is saved and the window stays open
+        if (newEmail) {
+          try { await UserEmail.call(userId, userData.email); }
+          catch (error) {
+            console.error('Error changing the e-mail:', error);
+            showMessage(UserEmail.errorText(error), 'error');
+            return;
+          }
+        }
         if (isNew) {
           const password = document.getElementById('user-password').value;
           // Create the account on a secondary app so the admin stays signed in;
@@ -2308,13 +2327,13 @@
           }
           showMessage('Utilisateur créé.', 'success');
         } else {
-          const { email, ...changes } = userData; // the login email is never changed from here
+          const { email, ...changes } = userData; // the address is only written by the server function above
           await db.collection('inspectors').doc(userId).update({
             ...changes,
             modifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
             modifiedBy: currentUser.uid
           });
-          showMessage('Utilisateur mis à jour.', 'success');
+          showMessage(newEmail ? 'Utilisateur mis à jour. La personne se connecte maintenant avec sa nouvelle adresse.' : 'Utilisateur mis à jour.', 'success');
         }
         closeUserModal();
         loadUsers();
