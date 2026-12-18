@@ -134,6 +134,11 @@
   animation-name: occasion-fall-picture;
 }
 
+/* père Noël: sways while falling, like the pictures (a spinning Santa would be upside down half of the time) */
+.occasion-fx__piece--sway {
+  animation-name: occasion-fall-picture;
+}
+
 .occasion-fx__piece--image img {
   display: block;
   width: 100%;

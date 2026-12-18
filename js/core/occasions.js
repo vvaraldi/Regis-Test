@@ -13,6 +13,7 @@
  *   colors       [header from, header to, banner background] - white text sits on all three
  *   effect       'snow' | 'confetti' | 'icons' | 'image' | null - what falls on the portal (icons: the characters of `fall`; image: the picture `fallImage`,
  *                a path from the site root, on a small plate of the banner colour so that even a white logo can be read on a light page)
+ *   big, sway    optional, with 'icons': bigger characters; they sway from side to side instead of spinning (père Noël: never upside down)
  *   mix          optional, with 'snow': characters that fall in the middle of the flakes, one piece out of 7, taken in turn (Noël: Santa Claus, reindeer, gifts, tree)
  *   alsoSnow     optional, with 'confetti': snowflakes fall in between (one piece out of 3) (Nouvel An)
  *   fireworks    optional: bursts of sparks in the upper part of the portal, one about every 1.5 s (Nouvel An)
@@ -30,7 +31,9 @@ const Occasions = (function () {
   'use strict';
 
   const LIST = [
-    { id: 'noel',          name: 'Noël',                      from: [12, 24], to: [12, 26], colors: ['#b3202a', '#8c1720', '#1f6b3a'], icons: ['🎄', '🎁'], effect: 'snow', mix: ['🎅', '🦌', '🎁', '🎅', '🎄', '🎁'],
+    { id: 'pere-noel',     name: 'Journée du père Noël',      year: 2026, from: [12, 19], to: [12, 19], colors: ['#c8102e', '#8f0b20', '#8f0b20'], icons: ['🎅', '🎅'], effect: 'icons', fall: ['🎅'], big: true, sway: true,
+      text: 'C’est la journée du père Noël ! Ho ho ho à toute l’équipe d’Orford' },
+    { id: 'noel',         name: 'Noël',                      from: [12, 24], to: [12, 26], colors: ['#b3202a', '#8c1720', '#1f6b3a'], icons: ['🎄', '🎁'], effect: 'snow', mix: ['🎅', '🦌', '🎁', '🎅', '🎄', '🎁'],
       text: 'Joyeux Noël de la part de toute l’équipe d’Orford' },
     { id: 'nouvel-an',     name: 'Nouvel An',                 from: [12, 31], to: [1, 1],   colors: ['#1c2a5c', '#10193d', '#8a6d12'], icons: ['🎆', '🥂'], effect: 'confetti', alsoSnow: true, fireworks: true,
       text: 'Bonne année ! Tous nos vœux à toute l’équipe' },
@@ -178,7 +181,8 @@ const Occasions = (function () {
       // with `alsoSnow` (Nouvel An): one piece out of 3, starting with the second, is a snowflake among the confetti
       const flake = o.effect === 'confetti' && o.alsoSnow && i % 3 === 1;
       if (flake) s.className = 'occasion-fx__piece occasion-fx__piece--snow';
-      const size = o.effect === 'image' ? (small ? 56 : 72) + Math.random() * 40 : mixed ? 24 + Math.random() * 12 : (o.effect === 'snow' || flake) ? 10 + Math.random() * 14 : o.effect === 'icons' ? 16 + Math.random() * 12 : 6 + Math.random() * 6;
+      if (o.sway) s.className += ' occasion-fx__piece--sway';
+      const size = o.big ? (small ? 28 : 34) + Math.random() * 26 : o.effect === 'image' ? (small ? 56 : 72) + Math.random() * 40 : mixed ?24 + Math.random() * 12 : (o.effect === 'snow' || flake) ? 10 + Math.random() * 14 : o.effect === 'icons' ? 16 + Math.random() * 12 : 6 + Math.random() * 6;
       s.style.left = (Math.random() * 100).toFixed(1) + '%';
       s.style.fontSize = size.toFixed(0) + 'px';
       s.style.animationDuration = (9 + Math.random() * 9).toFixed(1) + 's';
