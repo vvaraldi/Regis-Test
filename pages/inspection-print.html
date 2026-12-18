@@ -116,14 +116,16 @@
   <script src="../js/services/map-service.js"></script>
   <script src="../js/services/photo-map-modal.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
   <script src="../js/services/status-service.js"></script>
 
   <script>
     // The filters come in the address, from the "Fiche à imprimer" button of Inspections > Gestion:
-    //   ?period=season|all|today|week|month|custom&start=&end=&type=trail|shelter&location=<id>&inspector=<name>&q=<text>
+    //   ?period=season|all|today|week|month|custom&start=&end=&view=uphill|downhill&type=trail|shelter&location=<id>&inspector=<name>&q=<text>
     // No weather, no hour, and no inspector name on the sheet (an inspector filter is only said to be on).
     const addressParams = new URLSearchParams(location.search);
     const paramPeriod = addressParams.has('period') ? PeriodFilter.fromParams(addressParams) : { value: 'season', start: '', end: '' };   // like the Gestion page
+    const paramView = addressParams.get('view') || 'all';   // the Discipline filter of the Gestion page
     const paramType = ['trail', 'shelter'].includes(addressParams.get('type')) ? addressParams.get('type') : 'all';
     const paramLocation = addressParams.get('location') || '';
     const paramInspector = addressParams.get('inspector') || '';
@@ -168,7 +170,7 @@
       try {
         trails.clear(); shelters.clear();
         const trailsSnap = await db.collection('trails').get();
-        trailsSnap.forEach(doc => { const t = doc.data(); if (Network.matches(t) && TrailService.isInspected(t) && (TrailService.isInspectable(t) || t.lastInspectionId) && TrailService.kindOf(t) === Kind.current()) trails.set(doc.id, t); });
+        trailsSnap.forEach(doc => { const t = doc.data(); if (Network.matches(t) && TrailService.isInspected(t) && (TrailService.isInspectable(t) || t.lastInspectionId)) trails.set(doc.id, t); });
         if (Network.feature('shelters')) {
           const sheltersSnap = await db.collection('shelters').get();
           sheltersSnap.forEach(doc => { if (Network.matches(doc.data())) shelters.set(doc.id, doc.data()); });
@@ -198,6 +200,7 @@
     function selected() {
       const q = paramSearch.toLowerCase();
       return inspections.filter(i => {
+        if (!ViewSwitch.matches(paramView, i.type === 'trail' ? trails.get(i.locationId) : null)) return false;
         if (paramType !== 'all' && i.type !== paramType) return false;
         if (paramLocation && i.locationId !== paramLocation) return false;
         if (paramInspector && i.inspector !== paramInspector) return false;
@@ -219,7 +222,7 @@
       ];
       if (paramInspector) parts.push(['Inspecteur', 'un seul (filtré)']);          // the name is not printed
       if (paramSearch) parts.push(['Recherche', '« ' + paramSearch + ' »']);
-      if (typeof Kind !== 'undefined' && Kind.ids().length > 1) parts.unshift(['Vue', TrailService.kindLabel(Kind.current())]);
+      if (TrailService.viewChoices().length) parts.unshift(['Discipline', ViewSwitch.labelOf(paramView)]);
       return parts.map(([k, v]) => `<span>${escapeHtml(k)} : <b>${escapeHtml(v)}</b></span>`).join('');
     }
 

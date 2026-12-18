@@ -255,18 +255,13 @@
           }
           // Opened by a QR code (?shelter=ID): the right activity and view first, or the reason why the code is refused
           if (!(await TrailQr.openFromAddress(db, 'shelter', form))) return;
-          // Not every activity has shelters (bike does not), and where they exist they are on
-          // the activity's own main map only (ski: the touring/uphill one, not downhill): replace
-          // the form with a notice in either case.
-          const kindOk = !Kind.current() || TrailService.mapIdOf(Kind.current()) === TrailService.mainMapId();
-          if (!Network.feature('shelters') || !kindOk) {
+          // Not every activity has shelters (bike does not): replace the form with a notice.
+          if (!Network.feature('shelters')) {
             form.style.display = 'none';
             const notice = document.createElement('div');
             notice.className = 'section-card';
             notice.style.cssText = 'padding: 2rem; text-align: center;';
-            const message = !Network.feature('shelters')
-              ? `Il n'y a pas d'abris pour l'activité « ${Network.config().name} ».`
-              : `Il n'y a pas d'abris en vue « ${TrailService.kindLabel(Kind.current())} ».`;
+            const message = `Il n'y a pas d'abris pour l'activité « ${Network.config().name} ».`;
             notice.innerHTML = `<p style="font-size:1.1rem;margin-bottom:1rem;">${message}</p>
               <a class="btn btn-primary" href="inspection-dashboard.html">Retour au tableau de bord</a>`;
             form.after(notice);

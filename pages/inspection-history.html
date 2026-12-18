@@ -132,6 +132,10 @@
       <div id="filters-content">
         <div class="filters-grid">
           <div class="form-group">
+            <label class="form-label" for="view-filter">Discipline</label>
+            <select class="form-select" id="view-filter"><option value="all">Tout</option></select><!-- filled by ViewSwitch -->
+          </div>
+          <div class="form-group">
             <label class="form-label" for="date-filter">Période</label>
             <select class="form-select" id="date-filter">
               <option value="season" id="season-option">Saison en cours</option><!-- label filled with the dates -->
@@ -247,6 +251,7 @@
   <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/jobs.js"></script>
   <script src="../js/services/job-from-report.js"></script>
@@ -292,6 +297,7 @@
           if (isAdmin) {
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(el => el.style.display = '');
           }
+          ViewSwitch.fillFilter(document.getElementById('view-filter'));   // "Tout" on opening
           await loadAllData();
         }
       });
@@ -302,6 +308,7 @@
       document.getElementById('toggle-filters').addEventListener('click', toggleFilters);
       document.getElementById('date-filter').addEventListener('change', handleDateFilterChange);
       document.getElementById('type-filter').addEventListener('change', () => { updateLocationFilter(); applyFilters(); });
+      document.getElementById('view-filter').addEventListener('change', () => { updateLocationFilter(); applyFilters(); });
       document.getElementById('location-filter').addEventListener('change', applyFilters);
       document.getElementById('inspector-filter').addEventListener('change', applyFilters);
       document.getElementById('search-input').addEventListener('input', debounce(applyFilters, 300));
@@ -344,11 +351,11 @@
       const readInspections = name => (since ? db.collection(name).where('date', '>=', since).orderBy('date', 'desc') : db.collection(name)).get();
       document.getElementById('season-option').textContent = Network.seasonLabel(Network.seasonRange());
       try {
-        // Load trails (this activity's only, of the kind currently shown - kind.js + header switcher)
+        // Load trails (this activity's only, every inspected kind: the Discipline filter narrows the list)
         const trailsSnap = await db.collection('trails').get();
         trailsSnap.forEach(doc => {
           const t = doc.data();
-          if (Network.matches(t) && TrailService.isInspected(t) && (TrailService.isInspectable(t) || t.lastInspectionId) && TrailService.kindOf(t) === Kind.current()) trails.set(doc.id, t);
+          if (Network.matches(t) && TrailService.isInspected(t) && (TrailService.isInspectable(t) || t.lastInspectionId)) trails.set(doc.id, t);
         });
 
         // Load shelters (only activities that have shelters)
@@ -443,14 +450,17 @@
       const typeFilter = document.getElementById('type-filter').value;
       const locationFilter = document.getElementById('location-filter');
       locationFilter.innerHTML = '<option value="all">Tous les lieux</option>';
+      const view = document.getElementById('view-filter').value;
 
       if (typeFilter === 'all' || typeFilter === 'trail') {
         trails.forEach((t, id) => {
+          if (!ViewSwitch.matches(view, t)) return;
           locationFilter.innerHTML += `<option value="${id}">${escapeHtml(t.name)} (Sentier)</option>`;
         });
       }
       if (typeFilter === 'all' || typeFilter === 'shelter') {
         shelters.forEach((s, id) => {
+          if (!ViewSwitch.matches(view, null)) return;
           locationFilter.innerHTML += `<option value="${id}">${escapeHtml(s.name)} (Abri)</option>`;
         });
       }
@@ -492,6 +502,7 @@
 
     function resetFilters() {
       document.getElementById('date-filter').value = 'season';
+      document.getElementById('view-filter').value = 'all';
       document.getElementById('type-filter').value = 'all';
       document.getElementById('location-filter').value = 'all';
       document.getElementById('inspector-filter').value = 'all';
@@ -511,8 +522,12 @@
       const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
       const startDate = document.getElementById('start-date').value;
       const endDate = document.getElementById('end-date').value;
+      const view = document.getElementById('view-filter').value;
 
       filteredInspections = allInspections.filter(insp => {
+        // Discipline (Randonnée alpine / Ski alpin)
+        if (!ViewSwitch.matches(view, insp.type === 'trail' ? trails.get(insp.locationId) : null)) return false;
+
         // Type filter
         if (typeFilter !== 'all' && insp.type !== typeFilter) return false;
 
@@ -565,6 +580,7 @@
       const get = id => document.getElementById(id).value;
       params.set('period', get('date-filter'));
       if (get('date-filter') === 'custom') { if (get('start-date')) params.set('start', get('start-date')); if (get('end-date')) params.set('end', get('end-date')); }
+      if (get('view-filter') !== 'all') params.set('view', get('view-filter'));
       if (get('type-filter') !== 'all') params.set('type', get('type-filter'));
       if (get('location-filter') !== 'all') params.set('location', get('location-filter'));
       if (get('inspector-filter') !== 'all') params.set('inspector', get('inspector-filter'));
@@ -753,9 +769,8 @@
 
       // Photos - already normalised by PhotoService at load time. A photo opens by default on its
       // own trail kind's GPS map (geoMapIdOf - may differ from the kind's status-marker map), or
-      // falls back to the network default for a shelter (shelters are not kind-specific) - never
-      // necessarily Kind.current(), even though every trail entry shown here happens to match it
-      // today (history filters trails by it too). The full report-maps switch is still offered.
+      // falls back to the network default for a shelter (shelters are not kind-specific). The full
+      // report-maps switch is still offered.
       if (insp.photos && insp.photos.length > 0) {
         const photoMapId = insp.type === 'trail' ? TrailService.geoMapIdOf(trails.get(insp.locationId)) : null;
         html += `<div class="detail-section"><div class="detail-section__title">📷 Photos (${insp.photos.length})</div><div class="detail-photos">${insp.photos.map(p => {

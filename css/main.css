@@ -35,6 +35,7 @@
 @import 'components/tables.css';
 @import 'components/tabs.css';
 @import 'components/filters.css';
+@import 'components/view-switch.css';
 
 /* ===== 4. LAYOUT ===== */
 @import 'layout/header.css';

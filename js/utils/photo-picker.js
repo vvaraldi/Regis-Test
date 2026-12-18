@@ -341,6 +341,7 @@ class PhotoPicker {
     }
     
     const toProcess = files.slice(0, remaining);
+    if (files.length > remaining) this._emitError('max_photos', `Maximum ${this.options.maxPhotos} photos atteint`);
 
     for (const file of toProcess) {
       // Validate image type

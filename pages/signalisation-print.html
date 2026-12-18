@@ -109,13 +109,15 @@
   <script src="../js/services/photo-map-modal.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
 
   <script>
     // The filters come in the address, from the dashboard's "Fiche à imprimer" button:
-    //   ?sector=<id>&trail=<id or name:...>&duration=both|permanent|temporary&period=all|season|today|week|month|custom&start=&end=
-    // Active signs only (not archived), of the activity and the Montée / Descente view shown.
+    //   ?view=uphill|downhill&sector=<id>&trail=<id or name:...>&duration=both|permanent|temporary&period=all|season|today|week|month|custom&start=&end=
+    // Active signs only (not archived), of the activity and of the Discipline filtered (all of it without ?view=).
     const addressParams = new URLSearchParams(location.search);
     const DURATIONS = { both: 'Permanentes et temporaires', permanent: 'Permanentes', temporary: 'Temporaires' };
+    const paramView = addressParams.get('view') || 'all';   // the Discipline filter of the Gestion page
     const paramSector = addressParams.get('sector') || '';
     const paramTrail = addressParams.get('trail') || '';
     const paramDuration = DURATIONS[addressParams.get('duration')] ? addressParams.get('duration') : 'both';
@@ -175,7 +177,7 @@
         const snap = await db.collection('signalisations').orderBy('createdAt', 'desc').get();
         let found = [];
         ReportDelete.live(snap.docs).forEach(doc => { const d = doc.data(); if (d.archived !== true && Network.matches(d)) found.push({ id: doc.id, ...d }); });
-        reports = SectorService.inKinds(sectors, allTrails, found, TrailService.viewKinds());
+        reports = SectorService.inKinds(sectors, allTrails, found, ViewSwitch.kindsOf(paramView));
         render();
       } catch (e) {
         console.error('Error loading reports:', e);
@@ -203,7 +205,7 @@
         ['Secteur', sectorText], ['Piste / Sentier', trailText],
         ['Durée', DURATIONS[paramDuration]], ['Période', PeriodFilter.label(paramPeriod)]
       ];
-      if (typeof Kind !== 'undefined' && Kind.ids().length > 1) parts.unshift(['Vue', TrailService.kindLabel(Kind.current())]);
+      if (TrailService.viewChoices().length) parts.unshift(['Discipline', ViewSwitch.labelOf(paramView)]);
       return parts.map(([k, v]) => `<span>${escapeHtml(k)} : <b>${escapeHtml(v)}</b></span>`).join('');
     }
 

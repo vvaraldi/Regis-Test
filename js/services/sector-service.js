@@ -12,9 +12,9 @@
  *
  * The trails of a sector are the `trails` records whose `sector` is this sector's id (or one of
  * its aliases), of the sector's activity, not hidden (archived). Every kind counts (uphill,
- * downhill, lift). Infractions offer them all together; the Signalisations pages only show the view
- * selected in the header (Montée = uphill, Descente = downhill + lift: kindsInView in
- * trail-service.js). The sector is set on each trail by a system admin (Administration > Sentiers).
+ * downhill, lift). The report forms offer them all together; the Signalisations dashboard and the lists
+ * with a Discipline filter narrow them (Randonnée alpine = uphill, Ski alpin = downhill + lift: kindsInView
+ * in trail-service.js). The sector is set on each trail by a system admin (Administration > Sentiers).
  *
  * A report stores the sector id, the trail name (text) and, when the trail came from a trail
  * record, its id (trailId). Old reports only have the name: readTrail() / selectTrail() below
@@ -130,9 +130,7 @@
   /**
    * Fills a <select> with a sector's trails (value = trail id, the number is added only when two
    * names would look the same). kind (optional): one kind, or an array of kinds - only those
-   * trails. The inspection and signalisation apps use this to offer only the view currently
-   * shown (Kind.current(); signalisations pass TrailService.viewKinds(), as Descente covers
-   * downhill and lift); infractions leave it out, since they are for every kind together.
+   * trails. The report forms leave it out, since they are for every kind together.
    */
   function fillTrails(select, sector, placeholder, kind) {
     var options = [new Option(placeholder, '')];

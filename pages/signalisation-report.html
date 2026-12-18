@@ -11,7 +11,14 @@
   <!-- EXIF Library for GPS extraction -->
   <script src="https://cdn.jsdelivr.net/npm/exif-js@2.3.0/exif.min.js"></script>
   <style>
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+    /* the same boxes as the inspection reports */
+    .content-section .section-card { background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1.5rem; }
+    .content-section .section-card__header { padding: 1rem 1.25rem; background: var(--theme-surface-alt); border-bottom: 1px solid var(--theme-border); }
+    .content-section .section-card__title { margin: 0; font-size: 1rem; font-weight: 600; }
+    .content-section .section-card__body { padding: 1.25rem 1.25rem 0.25rem; }
+    .content-section .section-card__body .form-group { margin-bottom: 1rem; }
+    .content-section .section-card__footer { display: flex; gap: 1rem; flex-wrap: wrap; padding: 0 1.25rem 1.25rem; }
     @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } }
 
     /* Photo upload area */
@@ -68,84 +75,86 @@
 
     <!-- Report Form -->
     <section class="content-section">
-      <form id="signalisation-form" class="section-card">
-        <div class="section-card__header"><h2 class="section-card__title">📝 Détails du rapport</h2></div>
-        <div class="section-card__body">
-          
-          <!-- Inspecteur (auto) -->
-          <div class="form-group">
-            <label class="form-label" for="inspector-name">Inspecteur</label>
-            <input type="text" class="form-input" id="inspector-name" readonly>
-          </div>
-
-          <!-- Date / Heure -->
-          <div class="form-group">
-            <label class="form-label" for="report-at">Date et heure <span class="form-required">*</span></label>
-            <input type="datetime-local" class="form-input" id="report-at" required>
-          </div>
-
-          <!-- Statut -->
-          <div class="form-group">
-            <label class="form-label" for="status-select">Statut <span class="form-required">*</span> <span class="form-hint">(ou photo obligatoire)</span></label>
-            <select class="form-select" id="status-select">
-              <option value="">-- Sélectionner un statut --</option>
-              <option value="ouverte">🟢 Ouverte</option>
-              <option value="attention-requise">🟡 Attention requise</option>
-              <option value="fermee">🔴 Fermée</option>
-            </select>
-          </div>
-
-          <!-- Durée: permanente (par défaut) ou temporaire -->
-          <div class="form-group">
-            <label class="form-label">Durée de la signalisation</label>
-            <div style="display:flex; gap:0.5rem 2rem; flex-wrap:wrap;">
-              <label class="form-check"><input type="radio" name="sign-duration" id="duration-permanent" value="permanent" checked> Permanente</label>
-              <label class="form-check"><input type="radio" name="sign-duration" id="duration-temporary" value="temporary"> Temporaire <span class="form-hint">— due à une condition temporaire</span></label>
+      <form id="signalisation-form">
+        <div class="section-card sign-box">
+          <div class="section-card__header"><h2 class="section-card__title">📍 Informations générales</h2></div>
+          <div class="section-card__body">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="sector-select">Secteur <span class="form-required">*</span></label>
+                <select class="form-select" id="sector-select" required>
+                  <option value="">-- Sélectionner un secteur --</option><!-- filled by SectorService -->
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="trail-select">Piste / Sentier <span class="form-required">*</span></label>
+                <select class="form-select" id="trail-select" required>
+                  <option value="">-- Sélectionner d'abord un secteur --</option>
+                </select>
+              </div>
+              <!-- Inspecteur (auto) -->
+              <div class="form-group">
+                <label class="form-label" for="inspector-name">Inspecteur</label>
+                <input type="text" class="form-input" id="inspector-name" readonly>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="report-at">Date et heure <span class="form-required">*</span></label>
+                <input type="datetime-local" class="form-input" id="report-at" required>
+              </div>
             </div>
           </div>
-
-          <!-- Photo -->
-          <div class="form-group">
-            <label class="form-label">Photos <span class="form-hint">(ou statut obligatoire)</span></label>
-            <div class="photo-upload-area" id="photo-upload">
-              <div class="photo-upload-area__icon">📷</div>
-              <div class="photo-upload-area__text">Cliquez ou déposez des photos ici</div>
-              <div class="photo-upload-area__hint">Format accepté: JPG, PNG • Max 10 photos</div>
-            </div>
-            <div class="photo-preview-container" id="photo-preview-container"></div>
-            <div class="validation-note">
-              <strong>Note:</strong> Au moins un statut OU une photo est requis. Les deux peuvent être fournis.
-            </div>
-          </div>
-
-          <!-- Localisation -->
-          <div class="form-group">
-            <label class="form-label" for="sector-select">Secteur <span class="form-required">*</span></label>
-            <select class="form-select" id="sector-select" required>
-              <option value="">-- Sélectionner un secteur --</option><!-- filled by SectorService -->
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="trail-select">Piste <span class="form-required">*</span></label>
-            <select class="form-select" id="trail-select" required>
-              <option value="">-- Sélectionner d'abord un secteur --</option>
-            </select>
-          </div>
-
-          <!-- Commentaires -->
-          <div class="form-group">
-            <label class="form-label" for="comments">Commentaires <span class="form-hint">(optionnel)</span></label>
-            <textarea class="form-textarea" id="comments" rows="3" placeholder="Commentaires optionnels..."></textarea>
-          </div>
-
         </div>
 
-        <!-- Actions -->
-        <div class="section-card__footer">
-          <button type="button" class="btn btn-secondary" id="reset-btn">Réinitialiser</button>
-          <button type="submit" class="btn btn-primary" id="save-btn">Enregistrer</button>
-          <button type="button" class="btn btn-primary" id="modify-btn" style="display:none;">Modifier</button>
+        <div class="section-card">
+          <div class="section-card__header"><h2 class="section-card__title">📷 Signalisation</h2></div>
+          <div class="section-card__body">
+
+            <!-- Photo: the label, the maximum and the note depend on the activity (applyPhotoRules) -->
+            <div class="form-group">
+              <label class="form-label">Photos <span id="photo-rule"></span></label>
+              <div class="photo-upload-area" id="photo-upload">
+                <div class="photo-upload-area__icon">📷</div>
+                <div class="photo-upload-area__text">Cliquez ou déposez des photos ici</div>
+                <div class="photo-upload-area__hint">Format accepté: JPG, PNG • Max <span id="photo-max">10</span> photos</div>
+              </div>
+              <div class="photo-preview-container" id="photo-preview-container"></div>
+              <div class="validation-note" id="photo-note" hidden>
+                <strong>Note:</strong> Au moins un statut OU une photo est requis. Les deux peuvent être fournis.
+              </div>
+            </div>
+
+            <!-- Durée: permanente (par défaut) ou temporaire -->
+            <div class="form-group">
+              <label class="form-label">Durée de la signalisation</label>
+              <div style="display:flex; gap:0.5rem 2rem; flex-wrap:wrap;">
+                <label class="form-check"><input type="radio" name="sign-duration" id="duration-permanent" value="permanent" checked> Permanente</label>
+                <label class="form-check"><input type="radio" name="sign-duration" id="duration-temporary" value="temporary"> Temporaire <span class="form-hint">— due à une condition temporaire</span></label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="comments">Commentaires <span class="form-hint">(optionnel)</span></label>
+              <textarea class="form-textarea" id="comments" rows="3" placeholder="Commentaires optionnels..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="status-select">Statut <span id="status-rule"></span></label>
+              <select class="form-select" id="status-select">
+                <option value="">-- Sélectionner un statut --</option>
+                <option value="ouverte">🟢 Ouverte</option>
+                <option value="attention-requise">🟡 Attention requise</option>
+                <option value="fermee">🔴 Fermée</option>
+              </select>
+            </div>
+
+          </div>
+
+          <!-- Actions -->
+          <div class="section-card__footer">
+            <button type="button" class="btn btn-secondary" id="reset-btn">Réinitialiser</button>
+            <button type="submit" class="btn btn-primary" id="save-btn">Enregistrer</button>
+            <button type="button" class="btn btn-primary" id="modify-btn" style="display:none;">Modifier</button>
+          </div>
         </div>
       </form>
     </section>
@@ -180,7 +189,6 @@
     // State
     let userReports = [];
     let sectors = []; // sectors and their trails, from Firestore (SectorService)
-    let allTrails = []; // every trail record (even hidden): tells which view (Montée / Descente) a report belongs to
     let currentReportId = null;
     // Storage files the loaded report showed; empty for a new report.
     // On modify, whatever the inspector removed is deleted from Storage.
@@ -210,6 +218,7 @@
           if (userData.role === 'admin' || userData.role === 'system_admin') {
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(el => el.style.display = '');
           }
+          applyPhotoRules();
           setDefaultValues();
           await loadSectors();
           draft = FormDraft.attach(document.getElementById('signalisation-form'), { uid: currentUser.uid, page: 'signalisation-report', network: Network.current(), active: () => isNewReport });
@@ -246,8 +255,28 @@
         multiple: true,
         maxPhotos: 10,
         locationEditing: true, // the owner can place / correct a photo on the map (saved with the report)
-        preferredMap: () => TrailService.geoMapIdOf(Kind.current())
+        preferredMap: () => pickedMap(),
+        onError: ({ message }) => showToast(message, 'warning')
       });
+    }
+
+    // The map a photo is placed on: the one of the trail (or sector) picked, else of the ski activity of the dashboards
+    function pickedMap() {
+      const items = (SectorService.find(sectors, sectorSelect.value) || {}).items || [];
+      const trail = items.find(i => i.id === SectorService.readTrail(trailSelect).id);
+      const kinds = [...new Set(trail ? [trail.kind] : items.map(i => i.kind))];
+      return TrailService.geoMapIdOf(kinds.length === 1 ? kinds[0] : Kind.current());
+    }
+
+    // What a report needs, by activity (config.js signPhotos): ski = 1 to 4 photos and an optional status; else a status or a photo, up to 10
+    const photoRules = () => Object.assign({ required: false, max: 10 }, Network.config().signPhotos);
+    function applyPhotoRules() {
+      const rules = photoRules();
+      photoPicker.options.maxPhotos = rules.max;
+      document.getElementById('photo-max').textContent = rules.max;
+      document.getElementById('photo-note').hidden = rules.required;
+      document.getElementById('photo-rule').innerHTML = rules.required ? '<span class="form-required">*</span>' : '<span class="form-hint">(ou statut obligatoire)</span>';
+      document.getElementById('status-rule').innerHTML = rules.required ? '<span class="form-hint">(optionnel)</span>' : '<span class="form-required">*</span> <span class="form-hint">(ou photo obligatoire)</span>';
     }
 
     function bindEvents() {
@@ -270,27 +299,17 @@
         console.error('Error loading sectors:', e);
         showToast('Impossible de charger les secteurs. Rechargez la page.', 'error');
       }
-      try {
-        allTrails = await SectorService.loadTrails();
-      } catch (e) {
-        console.error('Error loading trails:', e);
-      }
-      fillSectorsForView();
+      fillSectorList();
     }
 
-    // Montée / Descente (header switch, like Inspections): the form only offers the sectors and
-    // trails of the view shown. Descente covers downhill runs and lifts (they share the downhill map).
-    // extraSectorId: a sector that must stay selectable (editing an older report).
-    function fillSectorsForView(extraSectorId) {
-      const list = SectorService.withKinds(sectors, TrailService.viewKinds());
-      const extra = extraSectorId && SectorService.find(sectors, extraSectorId);
-      if (extra && !list.includes(extra)) list.push(extra);
-      SectorService.fillSectors(sectorSelect, list, '-- Sélectionner un secteur --');
+    // Every sector and every kind of trail (runs, touring trails, lifts), whatever the dashboards show; no sector is chosen for the person
+    function fillSectorList() {
+      SectorService.fillSectors(sectorSelect, sectors, '-- Sélectionner un secteur --');
     }
 
     function populateTrails() {
       const sector = SectorService.find(sectors, sectorSelect.value);
-      SectorService.fillTrails(trailSelect, sector, '-- Sélectionner une piste --', TrailService.viewKinds());
+      SectorService.fillTrails(trailSelect, sector, '-- Sélectionner une piste --');
     }
 
     async function loadUserReports() {
@@ -304,10 +323,9 @@
         userReports = [];
         reportSelector.innerHTML = '<option value="new">+ Nouveau rapport</option>';
 
-        // This activity's reports of the view shown only (an unplaceable old report stays in both)
-        const mine = [];
-        ReportDelete.live(snap.docs).forEach(doc => { if (Network.matches(doc.data())) mine.push({ id: doc.id, ...doc.data() }); });
-        SectorService.inKinds(sectors, allTrails, mine, TrailService.viewKinds()).forEach(data => {
+        // This activity's reports, ski touring and alpine alike
+        ReportDelete.live(snap.docs).filter(doc => Network.matches(doc.data())).forEach(doc => {
+          const data = { id: doc.id, ...doc.data() };
           userReports.push(data);
 
           const date = data.createdAt?.toDate?.();
@@ -343,7 +361,7 @@
       statusSelect.value = report.status || '';
       setDuration(report.duration);
       // The record may carry an older sector id (alias): it resolves to the current sector
-      fillSectorsForView(report.sector); // keeps the report's own sector available
+      fillSectorList(); // drops the "unknown sector" entry a previous report may have added
       SectorService.selectSector(sectorSelect, sectors, report.sector);
       populateTrails();
       // By trail id when the report has one, else by name (reports saved before trail records existed)
@@ -372,7 +390,7 @@
       setDefaultValues();
       statusSelect.value = '';
       setDuration('permanent');
-      fillSectorsForView();
+      fillSectorList();
       trailSelect.innerHTML = '<option value="">-- Sélectionner d\'abord un secteur --</option>';
       commentsInput.value = '';
       photoPicker.clear();
@@ -405,10 +423,10 @@
       
       const hasStatus = statusSelect.value !== '';
       const hasPhotos = photoPicker.hasPhotos();
-      if (!hasStatus && !hasPhotos) {
-        statusSelect.classList.add('is-invalid');
+      if (photoRules().required ? !hasPhotos : (!hasStatus && !hasPhotos)) {
         photoUploadArea.classList.add('is-invalid');
-        showToast('Un statut OU au moins une photo est requis', 'error');
+        if (!photoRules().required) statusSelect.classList.add('is-invalid');
+        showToast(photoRules().required ? 'Au moins une photo est requise' : 'Un statut OU au moins une photo est requis', 'error');
         isValid = false;
       }
       

@@ -289,13 +289,9 @@
       fileInput.addEventListener('change', e => { processFiles(Array.from(e.target.files)); fileInput.value = ''; });
     }
 
-    // Sector first, then trail (like the infraction/signalisation forms) - but ONLY when the
-    // kind currently shown (Kind.current() - kind.js + header switcher) actually has trails in
-    // more than one sector. Today, downhill runs are spread across several real sectors, but
-    // every uphill trail sits in the single catch-all "Randonnée alpine" sector: picking a
-    // sector there would never narrow anything down, so that case skips straight to a flat,
-    // alphabetical list instead - same as before the sector step existed (orphan trails with no
-    // sector included, unlike the sector-first case where they are not reachable).
+    // Sector first, then trail (like the infraction/signalisation forms). Every sector with a trail to inspect is offered, ski touring and alpine
+    // alike, whatever the dashboard shows; on a ski report the sector of the touring trails ("Randonnée alpine") is chosen on opening. With a single
+    // sector (bike), the step is skipped: a flat, alphabetical list (trails without a sector included).
     async function loadSectors() {
       try {
         const [sectorList, trailList] = await Promise.all([SectorService.load(), SectorService.loadTrails()]);
@@ -318,51 +314,69 @@
       const trailId = params.get('trail');
       if (!trailId) return;
       if (!sectorGroup.hidden) {
-        const sector = kindSectors().find(s => s.items.some(i => i.id === trailId));
+        const sector = reportSectors().find(s => s.items.some(i => i.id === trailId));
         if (!sector) return;
         sectorSelect.value = sector.id;
         populateTrails();
       }
       trailSelect.value = trailId;
-      if (trailSelect.value !== trailId) return; // not a trail of the kind shown
+      if (trailSelect.value !== trailId) return; // not a trail to inspect
       await updateStatusOptionsForTrail();
       const status = params.get('status');
       if (status === 'open' || status === 'closed') document.getElementById(`status-${status}`).checked = true;
     }
 
-    // The sectors that actually hold a trail of the kind currently shown
-    function kindSectors() {
-      return sectors.filter(s => (s.items || []).some(i => i.kind === Kind.current()));
+    // The sectors holding at least one trail to inspect
+    function reportSectors() {
+      const ids = new Set(allTrails.map(t => t.id));
+      return sectors.filter(s => (s.items || []).some(i => ids.has(i.id)));
+    }
+
+    // The sector chosen on opening: the one with the most trails of the activity's first kind (ski: "Randonnée alpine"); none for a one-kind activity
+    function defaultSector(list) {
+      const kinds = Network.config().inspectionKinds || [];
+      if (kinds.length < 2) return null;
+      const first = new Set(allTrails.filter(t => TrailService.kindOf(t) === kinds[0]).map(t => t.id));
+      const count = s => s.items.filter(i => first.has(i.id)).length;
+      return list.filter(count).sort((a, b) => count(b) - count(a))[0] || null;
+    }
+
+    function addTrailOption(trail) {
+      const opt = document.createElement('option');
+      opt.value = trail.id;
+      opt.textContent = TrailService.describe(trail); // name (difficulty · length), the last two only when known
+      opt.dataset.name = trail.name;
+      trailSelect.appendChild(opt);
     }
 
     function updateTrailPicker() {
-      if (kindSectors().length > 1) {
+      const list = reportSectors();
+      if (list.length > 1) {
         sectorGroup.hidden = false;
         sectorSelect.required = true;
-        SectorService.fillSectors(sectorSelect, sectors, 'Sélectionner un secteur');
-        trailSelect.innerHTML = '<option value="">Sélectionner d\'abord un secteur</option>';
+        SectorService.fillSectors(sectorSelect, list, 'Sélectionner un secteur');
+        const chosen = defaultSector(list);
+        if (chosen) sectorSelect.value = chosen.id;
+        populateTrails();
       } else {
         sectorGroup.hidden = true;
         sectorSelect.required = false;
         sectorSelect.value = '';
-        trailSelect.innerHTML = '<option value="">Sélectionner un sentier</option>';
-        allTrails
-          .filter(t => TrailService.kindOf(t) === Kind.current())
-          .sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr'))
-          .forEach(t => {
-            const opt = document.createElement('option');
-            opt.value = t.id;
-            opt.textContent = TrailService.describe(t); // name (difficulty · length), the last two only when known
-            opt.dataset.name = t.name;
-            trailSelect.appendChild(opt);
-          });
+        fillTrailOptions(allTrails, 'Sélectionner un sentier');
+        updateStatusOptionsForTrail();
       }
-      updateStatusOptionsForTrail();
+    }
+
+    function fillTrailOptions(trails, placeholder) {
+      trailSelect.replaceChildren(new Option(placeholder, ''));
+      [...trails].sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr')).forEach(addTrailOption);
     }
 
     function populateTrails() {
       const sector = SectorService.find(sectors, sectorSelect.value);
-      SectorService.fillTrails(trailSelect, sector, 'Sélectionner un sentier', Kind.current());
+      if (!sector) { fillTrailOptions([], 'Sélectionner d\'abord un secteur'); updateStatusOptionsForTrail(); return; }
+      const ids = new Set(sector.items.map(i => i.id));
+      fillTrailOptions(allTrails.filter(t => ids.has(t.id)), 'Sélectionner un sentier');
       updateStatusOptionsForTrail();
     }
 

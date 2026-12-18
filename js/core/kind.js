@@ -3,11 +3,10 @@
  * ===================================================================================
  * Some activities inspect more than one kind of trail, each with its own map (ski:
  * uphill on the touring map, downhill on the ski-downhill map: see
- * APP_CONFIG.networks.<id>.inspectionKinds). Kind.current() is the one the inspection
- * pages (dashboard, trail report, shelter report, history, admin) and the signalisation pages
- * (report, dashboard, management) show; the header
- * switcher (js/core/layout.js, those two apps only) lets a user switch it. An activity
- * with only one kind (bike) never shows a switcher and Kind.current() is simply that one kind.
+ * APP_CONFIG.networks.<id>.inspectionKinds). Kind.current() is the one shown by the two
+ * dashboards (Inspections and Signalisations), chosen with the "Randonnée alpine | Ski alpin"
+ * buttons at their top (js/core/view-switch.js). The other pages show every kind. An activity
+ * with only one kind (bike) has no choice to make and Kind.current() is simply that one kind.
  *
  * The choice follows the PERSON: it is saved in their profile
  * (inspectors/{uid}.preferences.kind.<activity>, the rules already let a user write their own
@@ -93,7 +92,7 @@ const Kind = (function () {
   }
 
   /**
-   * Switches kind (header switcher) and reloads so every page reloads its data. The page waits for the profile to be written (a reload
+   * Switches kind (dashboard buttons) and reloads so every page reloads its data. The page waits for the profile to be written (a reload
    * would cut the write short), but never more than SAVE_WAIT_MS: without a signal the choice is kept in the browser and written later.
    */
   function set(kind) {
@@ -106,19 +105,11 @@ const Kind = (function () {
     return Promise.race([saving, new Promise(resolve => setTimeout(() => resolve(false), SAVE_WAIT_MS))]).then(() => { Network.reload(); });
   }
 
-  /** Saves the view of an activity without reloading, for a page that goes elsewhere next (the scan of a QR code). Waits for the profile, SAVE_WAIT_MS at most. */
-  function choose(networkId, kind) {
-    if (!idsOf(networkId).includes(kind)) return Promise.resolve(false);
-    saveChoice(networkId, kind, userId(), !!(userId() && window.db));
-    const saving = saveToProfile(networkId, kind);
-    return Promise.race([Promise.resolve(saving), new Promise(resolve => setTimeout(() => resolve(false), SAVE_WAIT_MS))]).then(() => true);
-  }
-
   const current = () => currentId;
   const ids = () => idsOf().slice();
 
   document.addEventListener('networkReady', init);
 
-  return { current, ids, set, choose, init };
+  return { current, ids, set, init };
 })();
 window.Kind = Kind;

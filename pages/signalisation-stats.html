@@ -33,13 +33,14 @@
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
   <script src="../js/services/storage-cleanup.js"></script>
   <script src="../js/admin/data-admin.js"></script>
 
   <script>
-    // Signalisations of the current activity, by season (createdAt), for the view shown in the header
-    // (Montée / Descente, like the rest of the app). The numbers below are only a description; the page
-    // itself (tabs, season, charts, clean-up) is data-admin.js.
+    // Signalisations of the current activity, by season (createdAt), all of them unless the Discipline filter
+    // says otherwise. The numbers below are only a description; the page itself (tabs, season, charts,
+    // clean-up) is data-admin.js.
     const STATUS_LABELS = { 'ouverte': 'Ouverte', 'attention-requise': 'Attention requise', 'fermee': 'Fermée' };
     let sectors = [], allTrails = [];
 
@@ -56,6 +57,12 @@
       deniedUrl: 'signalisation-report.html',
 
       async onReady() {
+        // The Discipline filter, under the season (ski only)
+        const notice = document.getElementById('da-notice');
+        notice.insertAdjacentHTML('beforeend', '<div class="form-group" style="max-width:280px; margin:0 auto 1.5rem;"><label class="form-label" for="view-filter">Discipline</label><select class="form-select" id="view-filter"></select></div>');
+        const filter = document.getElementById('view-filter');
+        ViewSwitch.fillFilter(filter);   // "Tout" on opening
+        filter.addEventListener('change', () => DataAdmin.refresh());
         try { sectors = await SectorService.load(); allTrails = await SectorService.loadTrails(); }
         catch (error) { console.error('Error loading sectors:', error); }
       },
@@ -76,7 +83,7 @@
             sectorLabel: SectorService.nameOf(sectors, d.sector, d.sectorDisplayName)
           };
         });
-        return SectorService.inKinds(sectors, allTrails, mine, TrailService.viewKinds()); // the view shown (Montée / Descente)
+        return SectorService.inKinds(sectors, allTrails, mine, ViewSwitch.kindsOf(document.getElementById('view-filter').value)); // the Discipline filtered
       },
 
       cards: [

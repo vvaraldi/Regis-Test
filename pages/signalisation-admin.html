@@ -79,6 +79,10 @@
       <div id="filters-content">
         <div class="filters-grid">
           <div class="form-group">
+            <label class="form-label" for="view-filter">Discipline</label>
+            <select class="form-select" id="view-filter"><option value="all">Tout</option></select><!-- filled by ViewSwitch -->
+          </div>
+          <div class="form-group">
             <label class="form-label" for="filter-sector">Secteur</label>
             <select class="form-select" id="filter-sector">
               <option value="">Tous les secteurs</option><!-- filled by SectorService -->
@@ -197,6 +201,7 @@
   <script src="../js/services/photo-map-modal.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
   <script src="../js/services/jobs.js"></script>
   <script src="../js/services/job-from-report.js"></script>
   <script src="../js/services/weather-service.js"></script>
@@ -223,8 +228,9 @@
     let sortBy = 'date';
     let periodFilter = null;   // the Période controls (js/core/period-filter.js)
     let filterDuration = 'both';   // 'both' (default), 'permanent' or 'temporary'
+    let filterView = 'all';        // Discipline: 'all' (default) or a view of ViewSwitch
     let sectors = []; // this activity's sectors, with their trails (SectorService.load)
-    let allTrails = []; // every trail record (even hidden): tells which view (Montée / Descente) a report belongs to
+    let allTrails = []; // every trail record (even hidden): tells which ski activity a report belongs to
     let filtersVisible = true;
     let isAdminUser = false;   // false = read-only history (list, filters, details, printable sheet)
 
@@ -277,12 +283,22 @@
       try {
         sectors = await SectorService.load();
         allTrails = await SectorService.loadTrails();
-        // Montée / Descente (header switch): only the sectors and reports of the view shown
-        SectorService.fillSectors(document.getElementById('filter-sector'), SectorService.withKinds(sectors, TrailService.viewKinds()), 'Tous les secteurs');
+        fillSectorFilter();
       } catch (e) {
         console.error('Error loading sectors:', e);
       }
     }
+
+    // The sectors of the Discipline chosen (all of them on "Tout")
+    function fillSectorFilter() {
+      const select = document.getElementById('filter-sector');
+      SectorService.fillSectors(select, SectorService.withKinds(sectors, ViewSwitch.kindsOf(filterView)), 'Tous les secteurs');
+      select.value = [...select.options].some(o => o.value === filterSector) ? filterSector : '';
+      filterSector = select.value;
+    }
+
+    // The reports of the Discipline chosen (one whose trail cannot be told shows under both)
+    const viewReports = () => SectorService.inKinds(sectors, allTrails, reportsData, ViewSwitch.kindsOf(filterView));
 
     const sectorNameOf = r => SectorService.nameOf(sectors, r.sector, r.sectorDisplayName);
 
@@ -291,7 +307,7 @@
     function updateTrailFilterOptions() {
       const trailSelect = document.getElementById('filter-trail');
       const trails = new Map(); // reportTrailKey -> name
-      reportsData.forEach(r => {
+      viewReports().forEach(r => {
         if (filterSector && SectorService.find(sectors, r.sector)?.id !== filterSector) return;
         const key = reportTrailKey(r);
         if (!trails.has(key)) trails.set(key, r.trail || key);
@@ -304,6 +320,13 @@
     }
 
     function bindEvents() {
+      ViewSwitch.fillFilter(document.getElementById('view-filter'));   // "Tout" on opening
+      document.getElementById('view-filter').addEventListener('change', (e) => {
+        filterView = e.target.value;
+        fillSectorFilter();
+        updateTrailFilterOptions();
+        renderReports();
+      });
       document.getElementById('filter-sector').addEventListener('change', (e) => {
         filterSector = e.target.value;
         updateTrailFilterOptions(); // the trail list narrows to this sector's trails
@@ -334,8 +357,6 @@
           if (!showArchived && data.archived === true) return;
           reportsData.push(data);
         });
-        // Only the view shown (Montée / Descente); a report whose trail cannot be told stays in both
-        reportsData = SectorService.inKinds(sectors, allTrails, reportsData, TrailService.viewKinds());
 
         updateTrailFilterOptions();
         renderReports();
@@ -351,6 +372,7 @@
       if (filterSector) params.set('sector', filterSector);
       if (filterTrail) params.set('trail', filterTrail);
       params.set('duration', filterDuration);
+      if (filterView !== 'all') params.set('view', filterView);
       PeriodFilter.toParams(periodFilter ? periodFilter.state() : { value: 'all' }, params);
       return new URL('signalisation-print.html', location.href).href + '?' + params.toString();
     }
@@ -359,7 +381,7 @@
     function renderReports() {
       const tbody = document.getElementById('reports-tbody');
       
-      let filtered = [...reportsData];
+      let filtered = [...viewReports()];
       // Compare by current sector id so a record with an older id (alias) still matches
       if (filterSector) filtered = filtered.filter(r => SectorService.find(sectors, r.sector)?.id === filterSector);
       if (filterTrail) filtered = filtered.filter(r => reportTrailKey(r) === filterTrail);
@@ -497,7 +519,7 @@
     }
 
     // ---- Admin correction of a report's sector and trail --------------------------------------------
-    // All the sectors of this activity are offered (not only the view shown), and every kind of trail with
+    // All the sectors of this activity are offered (whatever the Discipline filter), and every kind of trail with
     // its kind in brackets, so a report can be moved between Montée and Descente by choosing a trail of the
     // other one. The activity itself never changes (the Firestore rules refuse it).
     function fillTrailEditor(sectorId, selectedName, selectedId) {
@@ -570,13 +592,14 @@
         
         await db.collection('signalisations').doc(currentReportId).update(updateData);
         
-        // A report moved to a trail of the other view leaves this list: say where it went
+        // A report moved to a trail of the other Discipline leaves a filtered list: say where it went
         let moved = '';
-        if (location && TrailService.viewKinds()) {
+        const shownKinds = ViewSwitch.kindsOf(filterView);
+        if (location && shownKinds) {
           const kind = SectorService.kindOfReport(sectors, allTrails, { ...report, ...location });
-          if (kind && !TrailService.viewKinds().includes(kind)) {
-            const view = Kind.ids().find(k => TrailService.kindsInView(k).includes(kind)) || kind;
-            moved = `. Le rapport est maintenant dans la vue « ${TrailService.kindLabel(view)} » (changer de vue dans l'en-tête pour le voir)`;
+          if (kind && !shownKinds.includes(kind)) {
+            const view = TrailService.viewChoices().find(v => v.kinds.includes(kind));
+            moved = `. Le rapport est maintenant sous « ${view ? view.label : TrailService.kindLabel(kind)} » (voir le filtre Discipline)`;
           }
         }
         showToast('Modifications enregistrées' + moved, 'success');

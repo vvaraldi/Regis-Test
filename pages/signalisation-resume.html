@@ -84,6 +84,9 @@
   <main id="main-content" class="main" style="display:none;">
     <div class="page-header"><div class="page-header__content"><h1 class="page-title">Résumé des signalisations</h1><p class="page-subtitle">Vue d'ensemble des rapports actifs</p></div></div>
 
+    <!-- Randonnée alpine | Ski alpin (ski only): drives the map and the list below -->
+    <div class="view-switch" id="view-switch" role="group" aria-label="Activité de ski" hidden></div>
+
     <!-- Filters: apply to both the map and the table below -->
     <section class="content-section" style="margin-bottom:1rem;">
       <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-end;">
@@ -193,6 +196,7 @@
   <script src="../js/services/photo-map-modal.js"></script>
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
   <script src="../js/services/jobs.js"></script>
   <script src="../js/services/job-from-report.js"></script>
   <script src="../js/services/weather-service.js"></script>
@@ -220,7 +224,7 @@
     let reportsData = [];
     let currentReportId = null;
     let sectors = []; // this activity's sectors, with their trails (SectorService.load)
-    let allTrails = []; // every trail record (even hidden): tells which view (Montée / Descente) a report belongs to
+    let allTrails = []; // every trail record (even hidden): tells which ski activity a report belongs to
     // Filters (Durée and Période): apply to both the map markers and the table.
     let filterDuration = 'both';   // 'both' (default), 'permanent' or 'temporary'
     let periodFilter = null;       // the Période controls (js/core/period-filter.js)
@@ -255,9 +259,9 @@
       return list;
     }
 
-    // Montée / Descente (header switch, like Inspections): the dashboard shows the reports of the view
-    // shown, on that view's own map - so no map switch is needed any more. Descente covers downhill
-    // runs and lifts (same map). A report whose trail cannot be told (old report) shows in both views.
+    // Randonnée alpine / Ski alpin (buttons above, like Inspections): the dashboard shows the reports of the
+    // one chosen, on its own map - so no map switch is needed any more. Ski alpin covers downhill runs
+    // and lifts (same map). A report whose trail cannot be told (old report) shows under both.
     const inView = list => SectorService.inKinds(sectors, allTrails, list, TrailService.viewKinds());
     function viewMaps() {
       const offered = MapService.reportMaps().all;
@@ -291,6 +295,7 @@
             console.error('Error loading sectors:', e);
           }
           await MapService.load(); // the GPS calibrations (markers below need them)
+          ViewSwitch.mount(document.getElementById('view-switch'));
           resumeMap = viewMaps()[0] || MapService.reportMaps().default;
           buildMapSwitch();
           MapService.showImage(document.getElementById('map-image'), resumeMap);

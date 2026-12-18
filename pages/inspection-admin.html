@@ -107,6 +107,10 @@
         <span class="season-nav__label" id="season-label">-</span>
         <button type="button" class="season-nav__btn" id="season-next" aria-label="Saison suivante" title="Saison suivante" disabled>▶</button>
       </div>
+      <div class="form-group" style="max-width: 280px; margin: 0 auto 1.5rem;">
+        <label class="form-label" for="view-filter">Discipline</label>
+        <select class="form-select" id="view-filter"><option value="all">Tout</option></select><!-- filled by ViewSwitch -->
+      </div>
       <!-- General Stats -->
       <div class="stats-grid">
         <div class="stat-card stat-card--highlight">
@@ -276,6 +280,7 @@
   <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
   <script src="../js/services/storage-cleanup.js"></script>
 
   <script>
@@ -339,13 +344,13 @@
     }
 
     // Spells out exactly what each tool in "Gestion des données" reaches, so nobody assumes a
-    // delete is limited to whatever kind (Montée/Descente) happens to be selected in the header
+    // delete is limited to whatever Discipline the statistics show
     // when it is not. "Supprimer les anciennes inspections" is scoped to the CURRENT ACTIVITY
     // (network) but covers every kind within it; the other two tools are not scoped at all -
     // they read/act on the whole database, every activity together.
     function updateManagementText() {
       const kinds = Network.config().inspectionKinds || [];
-      const kindNote = kinds.length > 1 ? ` (${kinds.map(k => TrailService.kindLabel(k)).join(' et ')} ensemble, quelle que soit la vue sélectionnée dans l'en-tête)` : '';
+      const kindNote = kinds.length > 1 ? ` (${kinds.map(k => TrailService.viewLabel(k)).join(' et ')} ensemble, quel que soit le filtre Discipline des statistiques)` : '';
       document.getElementById('delete-desc').textContent =
         `Supprime les inspections et leurs photos avant la date spécifiée, pour l'activité « ${Network.config().name} » uniquement${kindNote}. Un fichier de sauvegarde sera téléchargé automatiquement avant la suppression.`;
       document.getElementById('db-desc').textContent =
@@ -353,7 +358,8 @@
     }
 
     // Data
-    let trailInspections = [];
+    let seasonTrailInspections = [], seasonShelterInspections = [];   // everything of the season shown
+    let trailInspections = [];                                         // ...of the Discipline chosen: what the statistics count
     let shelterInspections = [];
     let trails = new Map();
     let shelters = new Map();
@@ -377,6 +383,7 @@
           }
 
           applySeason();
+          ViewSwitch.fillFilter(document.getElementById('view-filter'));   // "Tout" on opening
           updateManagementText();
           // No shelters for this activity: no shelter statistics
           if (!Network.feature('shelters')) {
@@ -409,6 +416,8 @@
       document.getElementById('season-prev').addEventListener('click', () => changeSeason(seasonOffset + 1));
       document.getElementById('season-next').addEventListener('click', () => changeSeason(seasonOffset - 1));
 
+      document.getElementById('view-filter').addEventListener('change', () => { applyView(); renderStatistics(); renderCharts(); });
+
       // Delete old inspections
       document.getElementById('delete-before-date').addEventListener('change', previewDelete);
       document.getElementById('delete-type').addEventListener('change', previewDelete);
@@ -434,17 +443,13 @@
         const inspSnap = await db.collection('inspectors').get();
         inspSnap.forEach(doc => inspectors.set(doc.id, doc.data().name));
 
-        // Load trail inspections (within the shown season). Statistics are scoped to the kind
-        // currently shown (kind.js + header switcher); "trails" itself stays unfiltered by kind -
-        // it is also used by the Gestion des données tab below, which must cover every kind.
+        // Load trail inspections (within the shown season). The Discipline filter narrows the statistics
+        // only (applyView): the Gestion des données tab below always covers everything.
         const trailInspSnap = await db.collection('trail_inspections')
           .where('date', '>=', firebase.firestore.Timestamp.fromDate(seasonStart))
           .where('date', '<=', firebase.firestore.Timestamp.fromDate(seasonEnd))
           .get();
-        trailInspections = ReportDelete.live(trailInspSnap.docs).filter(doc => {
-          const t = trails.get(doc.data().trail_id);
-          return t && TrailService.kindOf(t) === Kind.current();
-        }).map(doc => { // this activity's trails of the shown kind only
+        seasonTrailInspections = ReportDelete.live(trailInspSnap.docs).filter(doc => trails.has(doc.data().trail_id)).map(doc => { // this activity's trails only
           const d = doc.data();
           return {
             id: doc.id,
@@ -464,7 +469,7 @@
               .where('date', '<=', firebase.firestore.Timestamp.fromDate(seasonEnd))
               .get()).docs
           : [];
-        shelterInspections = ReportDelete.live(shelterInspDocs).filter(doc => shelters.has(doc.data().shelter_id)).map(doc => { // this activity's shelters only
+        seasonShelterInspections = ReportDelete.live(shelterInspDocs).filter(doc => shelters.has(doc.data().shelter_id)).map(doc => { // this activity's shelters only
           const d = doc.data();
           return {
             id: doc.id,
@@ -477,10 +482,18 @@
           };
         });
 
+        applyView();
       } catch (e) {
         console.error('Error loading data:', e);
         showError('Erreur lors du chargement des données');
       }
+    }
+
+    // The season's inspections of the Discipline chosen (shelters go with Randonnée alpine)
+    function applyView() {
+      const view = document.getElementById('view-filter').value;
+      trailInspections = seasonTrailInspections.filter(i => ViewSwitch.matches(view, trails.get(i.trail_id)));
+      shelterInspections = seasonShelterInspections.filter(() => ViewSwitch.matches(view, null));
     }
 
     function renderStatistics() {
@@ -819,7 +832,7 @@
       beforeDate.setHours(23, 59, 59, 999);
       
       const kinds = Network.config().inspectionKinds || [];
-      const kindNote = kinds.length > 1 ? ` (${kinds.map(k => TrailService.kindLabel(k)).join(' et ')} ensemble)` : '';
+      const kindNote = kinds.length > 1 ? ` (${kinds.map(k => TrailService.viewLabel(k)).join(' et ')} ensemble)` : '';
       const typeLabel = (type === 'all' ? 'toutes les inspections' : type === 'trail' ? 'les inspections de sentiers' : 'les inspections d\'abris')
         + ` de l'activité « ${Network.config().name} »${kindNote}`; // deletion never touches another activity, but every kind of this one
 

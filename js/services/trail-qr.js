@@ -5,12 +5,13 @@
  *   .../pages/inspection-trail-report.html?trail=ID     .../pages/inspection-shelter-report.html?shelter=ID
  * They are read by the phone's camera (the address opens) or by the scan tile of the portal (trail-qr-scanner.js, which takes only the ID from the
  * code and opens the report of THIS site). Both go through the same rules:
- *   - other view (Montée / Descente): switched to the view of the trail;
  *   - other activity: switched when TODAY is in that activity's season, otherwise refused (an administrator who is already on that activity
  *     keeps working there, whatever the season: nothing has to be switched);
  *   - refused too: an activity the person does not have, a hidden or unknown trail, something that is not inspected (a lift).
  *
- * Needs config.js, network.js, kind.js and trail-service.js.
+ * Randonnée alpine / Ski alpin is never switched: the reports offer every sector and every shelter, whatever the dashboard shows.
+ *
+ * Needs config.js, network.js and trail-service.js.
  */
 const TrailQr = (() => {
   'use strict';
@@ -37,7 +38,7 @@ const TrailQr = (() => {
   /**
    * What to do for the record a code points at (null: not found), for the signed-in person:
    *   { ok: false, message }                                 refused
-   *   { ok: true, target, network, kind }                    network / kind: what must be switched first (null: nothing)
+   *   { ok: true, target, network }                          network: the activity to switch to first (null: nothing)
    */
   function decide(ref, record) {
     const shelter = ref.type === 'shelter';
@@ -52,19 +53,12 @@ const TrailQr = (() => {
     if (switchNetwork && (target !== season || !Network.canSwitch())) {
       return refused(`Ce code est celui d’un ${shelter ? 'abri' : 'sentier'} de l’activité « ${config.name} », et ce n’est pas sa saison : nous sommes dans la saison « ${APP_CONFIG.networks[season].name} ».`);
     }
-    const kinds = config.inspectionKinds || [];
-    let kind;
     if (shelter) {
       if (!(config.features && config.features.shelters)) return refused(`Il n’y a pas d’abris pour l’activité « ${config.name} ».`);
-      // shelters are shown on the views of the activity's main map only (ski: Montée)
-      const onMainMap = k => TrailService.mapIdOf(k) === TrailService.mainMapId(target);
-      kind = !switchNetwork && onMainMap(Kind.current()) ? Kind.current() : (kinds.find(onMainMap) || kinds[0]);
-    } else {
-      kind = TrailService.kindOf(record);
-      if (!kinds.includes(kind) || !TrailService.isInspectable(record)) return refused('Ce code ne correspond pas à un sentier à inspecter.');
+    } else if (!(config.inspectionKinds || []).includes(TrailService.kindOf(record)) || !TrailService.isInspectable(record)) {
+      return refused('Ce code ne correspond pas à un sentier à inspecter.');
     }
-    const switchKind = kinds.length > 1 && (switchNetwork || Kind.current() !== kind);
-    return { ok: true, target, network: switchNetwork ? target : null, kind: switchKind ? kind : null };
+    return { ok: true, target, network: switchNetwork ? target : null };
   }
 
   /** Reads the record of a code (one read) and decides. `offline: true` when it could not be read. */
@@ -80,12 +74,9 @@ const TrailQr = (() => {
     return decide(ref, record);
   }
 
-  /** Saves the switches of a decision (the next page opens in that activity and view). */
+  /** Saves the switch of a decision (the next page opens in that activity). */
   function apply(decision) {
-    return Promise.all([
-      decision.network ? Network.choose(decision.network) : null,
-      decision.kind ? Kind.choose(decision.target, decision.kind) : null
-    ]);
+    return Promise.resolve(decision.network ? Network.choose(decision.network) : null);
   }
 
   const guard = {
@@ -128,10 +119,10 @@ const TrailQr = (() => {
     if (decision.offline) return true;   // the page behaves as without this check
     if (decision.unknown) { if (typeof showToast === 'function') showToast(decision.message, 'warning'); return true; }   // nothing preselected: choose by hand
     if (!decision.ok) { showRefusal(form, type, decision.message); return false; }
-    if (!decision.network && !decision.kind) { guard.set(null); return true; }
+    if (!decision.network) { guard.set(null); return true; }
     if (guard.get() === type + ':' + id || !guard.set(type + ':' + id)) {
       guard.set(null);
-      showRefusal(form, type, 'La vue de ce code n’a pas pu être choisie toute seule. Changez-la en haut de la page, puis scannez de nouveau.');
+      showRefusal(form, type, 'L’activité de ce code n’a pas pu être choisie toute seule. Changez-la en haut de la page, puis scannez de nouveau.');
       return false;
     }
     await apply(decision);

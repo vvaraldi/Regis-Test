@@ -24,6 +24,19 @@ const TrailService = (function () {
     return k ? k.label : String(kind || '');
   }
 
+  /** What a kind is called where the person chooses a ski activity ('Randonnée alpine', 'Ski alpin'), else its label. */
+  function viewLabel(kind) {
+    const k = APP_CONFIG.trailKinds[kind];
+    return (k && k.viewLabel) || kindLabel(kind);
+  }
+
+  /** The ski activities to choose from, [{ id, label, kinds }]: one per inspected kind (Ski alpin covers its runs and lifts). [] when there is nothing to choose (bike). */
+  function viewChoices(networkId) {
+    const network = APP_CONFIG.networks[networkId || Network.current()];
+    const ids = (network && network.inspectionKinds) || [];
+    return ids.length < 2 ? [] : ids.map(id => ({ id, label: viewLabel(id), kinds: kindsInView(id, networkId) }));
+  }
+
   /** The difficulty ids a kind of trail can have, easiest first. */
   function scaleOf(kind) {
     return (APP_CONFIG.difficultyScales[kind] || []).slice();
@@ -139,7 +152,7 @@ const TrailService = (function () {
     return ((network && network.trailKinds) || []).filter(k => mapIdOf(k) === map);
   }
 
-  /** The kinds of the view currently selected in the header switch (Kind.current()), or null when there is no switch. */
+  /** The kinds of the ski activity chosen on the dashboards (Kind.current()), or null when there is no choice to make. */
   function viewKinds() {
     const kind = typeof Kind !== 'undefined' ? Kind.current() : null;
     return kind ? kindsInView(kind) : null;
@@ -297,6 +310,6 @@ const TrailService = (function () {
     return `${prefix}_${Math.max(0, ...used) + 1}`;
   }
 
-  return { SHIFTS, shiftOf, hasShift, shiftStatus, shiftsOf, isInspectable, coordinatesOf, mainMapId, dayNightMarkers, kindOf, kindLabel,scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, crewView, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
+  return { SHIFTS, shiftOf, hasShift, shiftStatus, shiftsOf, isInspectable, coordinatesOf, mainMapId, dayNightMarkers, kindOf, kindLabel, viewLabel, viewChoices,scaleOf, difficultyOf, difficultyLabel, isInspected, isArchived, isActive, mapIdOf, kindsInView, viewKinds, geoMapIdOf, issuesOf, statusOf, trailTypeOf, liftTypeOf, typeLabel, surfaceOf, hasOpenModes, modesOf, openModeOf, statusWord, logWord, crewView, noteOf, statusText, conditionText, conditionIcon, markerLabel, describe, compare, nextId };
 })();
 window.TrailService = TrailService;

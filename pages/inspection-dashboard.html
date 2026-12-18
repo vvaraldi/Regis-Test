@@ -165,6 +165,9 @@
       </div>
     </div>
 
+    <!-- Randonnée alpine | Ski alpin (ski only): drives the map, the numbers and the lists below -->
+    <div class="view-switch" id="view-switch" role="group" aria-label="Activité de ski" hidden></div>
+
     <!-- Map Section (FIRST) -->
     <section class="map-section">
       <div class="map-header">
@@ -210,7 +213,7 @@
       </div>
     </section>
 
-    <!-- À inspecter: the trails not inspected for a while (only for the kinds set in config.js staleKinds, and only while the season runs) -->
+    <!-- À inspecter: the trails (and shelters) not inspected for a while (only for the kinds set in config.js staleKinds, and only while the season runs) -->
     <section class="gaps-section" id="gaps-section" hidden>
       <div class="gaps-header">
         <div>
@@ -249,6 +252,7 @@
   <script src="../js/services/report-delete.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
+  <script src="../js/core/view-switch.js"></script>
 <script src="../js/services/status-service.js"></script>
   <script src="../js/services/weather-service.js"></script>
   <script src="../js/services/weather-context.js"></script>
@@ -278,9 +282,10 @@
           if (isAdmin) {
             document.querySelectorAll('.nav__link--admin, .mobile-nav__link--admin').forEach(el => el.style.display = '');
           }
-          // Which kind of trail to show (uphill/downhill for ski): the shared header switcher
-          // (js/core/kind.js + layout.js), already resolved by the time onAuthenticated runs.
+          // Which ski activity to show: chosen with the buttons above the map (js/core/view-switch.js), remembered
+          // per person (kind.js), already resolved by the time onAuthenticated runs.
           currentKind = Kind.current();
+          ViewSwitch.mount(document.getElementById('view-switch'));
           MapService.showImage(document.getElementById('map-image'), TrailService.mapIdOf(currentKind));
           await loadDashboardData();
         }
@@ -378,22 +383,27 @@
       section.hidden = !on;
       if (!on) return;
       if (gapDays === null) gapDays = await InspectionGaps.loadDays(db, Network.current());
-      const result = InspectionGaps.build(visibleTrails(), trailInspections, { days: gapDays });
+      // shelters belong to the main map (ski: Randonnée alpine): listed with its trails
+      const shelters = showsShelters() ? allShelters : [];
+      const result = InspectionGaps.build([...visibleTrails(), ...shelters], { ...trailInspections, ...shelterInspections }, { days: gapDays });
+      const isShelter = new Set(shelters.map(s => s.id));
+      const noun = shelters.length ? 'chaque sentier et abri a été inspecté' : 'chaque sentier a été inspecté';
       const word = n => `${n} jour${n > 1 ? 's' : ''}`;
       document.getElementById('gaps-sub').textContent = result.late.length
         ? `${result.late.length} sur ${result.total} à inspecter : ${word(gapDays)} ou plus sans inspection.`
-        : `Tout est à jour : chaque sentier a été inspecté depuis moins de ${word(gapDays)}.`;
+        : `Tout est à jour : ${noun} depuis moins de ${word(gapDays)}.`;
       const list = document.getElementById('gaps-list');
-      if (!result.late.length) { list.innerHTML = '<div class="gaps-empty">Aucun sentier en retard. 👍</div>'; }
+      if (!result.late.length) { list.innerHTML = `<div class="gaps-empty">${shelters.length ? 'Aucun retard' : 'Aucun sentier en retard'}. 👍</div>`; }
       else {
         list.innerHTML = result.late.map(g => {
           const never = g.days === null;
           const cls = never ? 'gap-days--never' : (g.days >= gapDays * 2 ? 'gap-days--very-late' : 'gap-days--late');
           const label = never ? 'Pas encore cette saison' : `Il y a ${word(g.days)}`;
           const last = never ? '' : `Dernière inspection : ${g.last.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })}`;
-          const status = g.trail.status ? `<span class="status-badge status-badge--${g.trail.status}">${TrailService.statusText(g.trail.status)}</span>` : '';
-          return `<a class="gap-row" href="${reportUrlForTrail(g.trail)}" title="Faire le rapport de ce sentier">
-            <div class="gap-row__name">${Network.config().icon} ${escapeHtml(g.trail.name || g.trail.id)} ${status}</div>
+          const shelter = isShelter.has(g.trail.id);
+          const status = !shelter && g.trail.status ? `<span class="status-badge status-badge--${g.trail.status}">${TrailService.statusText(g.trail.status)}</span>` : '';
+          return `<a class="gap-row" href="${shelter ? reportUrlForShelter(g.trail) : reportUrlForTrail(g.trail)}" title="Faire le rapport ${shelter ? 'de cet abri' : 'de ce sentier'}">
+            <div class="gap-row__name">${shelter ? '🏠' : Network.config().icon} ${escapeHtml(g.trail.name || g.trail.id)} ${status}</div>
             <div class="gap-row__last">${last}</div>
             <span class="gap-days ${cls}">${label}</span>
           </a>`;
@@ -417,6 +427,9 @@
       } finally { btn.disabled = false; }
     }
     document.getElementById('gaps-save').addEventListener('click', saveGapDays);
+
+    // Shelters go with the activity's main map (ski: Randonnée alpine only)
+    function showsShelters() { return TrailService.mapIdOf(currentKind) === TrailService.mainMapId(); }
 
     function updateStatistics() {
       const trails = visibleTrails();
@@ -471,7 +484,7 @@
 
       // Shelter markers (only in inspection view, and only on the network's own main map: shelters
       // are not placed per kind, and their coordinates are pixels on that map specifically)
-      const showShelters = currentView === 'inspection' && TrailService.mapIdOf(currentKind) === TrailService.mainMapId();
+      const showShelters = currentView === 'inspection' && showsShelters();
 
       // Right-click shortcut hint (all inspectors, both views): trails, and shelters where drawn
       const hint = document.getElementById('map-hint');

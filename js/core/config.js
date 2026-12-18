@@ -52,6 +52,9 @@ const BRANDING = {
   footerText: '© 2026 Regis for Mont Orford'
 };
 
+// The "Problèmes identifiés" checklist of the inspection report: one list for both ski activities (Randonnée alpine and Ski alpin)
+const SKI_ISSUES = ['Plaques de glace importantes', 'Manque de neige', 'Érosion', 'Branches sur la piste', 'Filet de sécurité endommagé', 'Signalisation manquante/endommagée'];
+
 const APP_CONFIG = {
   branding: BRANDING,
 
@@ -153,8 +156,8 @@ const APP_CONFIG = {
   //   reportMaps    the maps (ids of maps above) the report locations (infractions, signalisations)
   //                 can be shown on, the default one first; several = a switch between them
   //   inspectionKinds  the kinds that are inspected, and shown on the public status page and the
-  //                 inspection dashboard. More than one (ski: uphill + downhill) means a kind
-  //                 toggle is shown there, since each kind has its own map.
+  //                 inspection dashboard. More than one (ski: uphill + downhill) means the dashboards
+  //                 have the "Randonnée alpine | Ski alpin" buttons (js/core/view-switch.js)
   //   features      what the network has: shelters, snowCondition (ski-only inspection field)
   //   infractions   the fault types and practices offered on the infraction form (id -> label)
   //   publicTitle   what the public status page calls this activity's trails
@@ -169,6 +172,7 @@ const APP_CONFIG = {
       reportMaps: ['ski-downhill-geo', 'ski-geo'],
       inspectionKinds: ['uphill', 'downhill'],
       medal: { kinds: ['uphill'], shelters: false },   // what counts for the season medal (js/services/badges.js): only the UPHILL trails in winter (no downhill, no shelters). Without this line (bike): every trail inspection counts
+      signPhotos: { required: true, max: 4 },   // signalisation report: 1 to 4 photos, the status is optional (without this line: a status OR a photo, up to 10)
       staleKinds: ['uphill'],   // the "À inspecter" list (dashboard) is on for these kinds; add 'downhill' to turn it on there (js/services/inspection-gaps.js)
       features: { shelters: true, snowCondition: true, weather: true, regisTabs: true },   // regisTabs: Régis gère has two tabs (Ski alpin, Randonnée)
       publicTitle: 'État des sentiers de randonnée alpine',
@@ -243,10 +247,10 @@ const APP_CONFIG = {
   // inspector can also type a free-text "other" issue on top of it). No entry = no checklist
   // (lift: never inspected, see inspectionKinds).
   trailKinds: {
-    uphill:   { label: 'Montée',   idPrefix: 'trail', map: 'ski-rando-jour', geoMap: 'ski-geo',
-      issues: ['Glace sur le sentier', 'Érosion du sentier', 'Arbres/branches tombés', 'Obstacles sur le sentier', 'Signalisation manquante/endommagée'] },
-    downhill: { label: 'Descente', idPrefix: 'run',   map: 'ski-downhill', geoMap: 'ski-downhill-geo',
-      issues: ['Plaques de glace / verglas', 'Manque de neige / roches exposées', 'Arbres/branches tombés sur la piste', 'Filet de sécurité endommagé', 'Signalisation manquante/endommagée'] },
+    uphill:   { label: 'Montée',   viewLabel: 'Randonnée alpine', idPrefix: 'trail', map: 'ski-rando-jour', geoMap: 'ski-geo',
+      issues: SKI_ISSUES },
+    downhill: { label: 'Descente', viewLabel: 'Ski alpin', idPrefix: 'run',   map: 'ski-downhill', geoMap: 'ski-downhill-geo',
+      issues: SKI_ISSUES },
     bike:     { label: 'Vélo',     idPrefix: 'bike',  map: 'bike', geoMap: 'bike-geo',
       issues: ['Ornières / érosion importante', 'Arbres/branches tombés sur le sentier', 'Pont/passerelle endommagé', 'Obstacle technique endommagé (saut, module, virage relevé)', 'Signalisation manquante/endommagée', 'Boue excessive / sentier détrempé'] },
     // Lifts (Remontées mécaniques): listed so reports can be filed against them; no difficulty,
