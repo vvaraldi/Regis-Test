@@ -197,6 +197,7 @@ const APP_CONFIG = {
       trailKinds: ['bike'],
       reportMaps: ['bike-geo'],
       inspectionKinds: ['bike'],
+      signPhotos: { required: true, max: 4 },   // same rule as ski
       staleKinds: ['bike'],
       features: { shelters: false, snowCondition: false, weather: false },   // weather: the Météo app, its public panel and the weather in reports are for the ski season only, for now (true brings them back)
       publicTitle: 'État des sentiers de vélo de montagne',
