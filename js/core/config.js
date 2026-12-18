@@ -83,13 +83,13 @@ const APP_CONFIG = {
     defaultLocation: 'mountain',
     // The choices of the fields typed by hand (the customer's sheet): id -> words shown. windForce is a drop-down: the id is what is
     // stored, so a word can be changed here without touching the readings already saved; do not change an id that is already used.
-    // snowType (shown as "Surface"), snowBase ("Base") and snowCover ("Couverture") are FREE TEXT since 2026-11: the lists below are
-    // only the suggestions of the box (what is stored is the words typed or picked; readings saved earlier hold an id, shown as its words).
+    // snowType (shown as "Surface"), snowBase ("Base") and snowCover ("Couverture") are drop-downs, ONE choice each: the WORDS are what
+    // is stored, shown in this order. A reading saved earlier with other words keeps them (weather-service.js also knows the old ids).
     lists: {
       windForce:  { nul: 'Nul', faible: 'Faible', moyen: 'Moyen', fort: 'Fort', 'tres-fort': 'Très fort' },
-      snowType:   { 'poudreuse-legere': 'Poudreuse légère', 'poudreuse-lourde': 'Poudreuse lourde', granulaire: 'Granulaire', mouillee: 'Neige mouillée', croutee: 'Croûtée', glacee: 'Glacée', printaniere: 'Condition printanière' },
-      snowBase:   { solide: 'Solide', variable: 'Variable', mou: 'Mou', ramollie: 'Ramollie', glace: 'Glacé', mince: 'Mince' },
-      snowCover:  { excellente: 'Excellente', bonne: 'Bonne', 'endroits-a-decouvert': 'Endroits à découvert', insuffisante: 'Insuffisante' }
+      snowType:   { printaniere: 'Conditions printanières', granuleuse: 'Granuleuse', 'granuleuse-fine': 'Granuleuse fine', 'neige-humide': 'Neige humide', 'neige-damee': 'Neige damée', 'neige-fabriquee': 'Neige fabriquée', 'poudreuse-legere': 'Poudreuse légère', 'poudreuse-profonde': 'Poudreuse profonde', 'surface-durcie': 'Surface durcie', 'surface-bosselee': 'Surface bosselée', 'non-disponible': 'Non-disponible' },
+      snowBase:   { durcie: 'Durcie', ferme: 'Ferme', glacee: 'Glacée', ramollie: 'Ramollie', variable: 'Variable', 'non-disponible': 'Non-disponible' },
+      snowCover:  { 'bonne-en-general': 'Bonne en général', bonne: 'Bonne', complete: 'Complète', 'endroits-a-decouvert': 'Endroits à découvert', partielle: 'Partielle', 'non-disponible': 'Non-disponible' }
     },
     locations: {
       mountain: {

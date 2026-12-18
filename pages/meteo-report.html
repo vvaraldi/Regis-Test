@@ -23,7 +23,6 @@
     /* the typed boxes make ONE column, 145 px wide for every row: a drop-down fills it (145 px), a number box is 100 px */
     .wx-input-wrap input.form-input { width: 100px; max-width: 100%; text-align: right; padding-left: 0.4rem; padding-right: 0.4rem; }
     .wx-input-wrap .form-select { width: 145px; max-width: 100%; }
-    .wx-input-wrap input.form-input.wx-text { width: 145px; text-align: left; }   /* free words (with suggestions) fill the column like a drop-down */
     /* a box filled from the station: tinted (it is still yours to change); the raw value stays in the Station column */
     .wx-from-station { background: var(--theme-accent-light, #dbeafe) !important; border-color: var(--theme-accent, #2563eb) !important; }
     /* fields that no source gives (wind force, the snow lists): the two source cells stay in place and show "—", like every other empty cell, so the typed boxes line up in one column */
@@ -213,11 +212,11 @@
     function buildFields() {
       el('fields-grid').innerHTML = WS.FIELDS.map(f => {
         const unit = f.unit ? ` <span class="wx-unit">(${f.unit})</span>` : '';
-        // choice: a drop-down; text: free words with the suggestions of the list (a datalist); number: a number box
+        // choice: a drop-down (the id is its value); text: a drop-down whose value is the words themselves; number: a number box
         const input = f.type === 'choice'
           ? `<select class="form-select" id="in-${f.key}"><option value="">—</option>${Object.entries(f.choices).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>`
           : f.type === 'text'
-            ? `<input type="text" class="form-input wx-text" id="in-${f.key}" list="dl-${f.key}" maxlength="${WS.TEXT_MAX}" autocomplete="off" placeholder="Écrire ou choisir"><datalist id="dl-${f.key}">${Object.values(f.suggestions).map(label => `<option value="${escapeHtml(label)}"></option>`).join('')}</datalist>`
+            ? `<select class="form-select" id="in-${f.key}"><option value="">—</option>${Object.values(f.suggestions).map(label => `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`).join('')}</select>`
             : `<input type="number" class="form-input" id="in-${f.key}" step="${f.step}" min="${f.min}" max="${f.max}" inputmode="decimal" autocomplete="off">`;
         // what no source gives (wind force, the snow depths and words) has no source at all: the box takes the room of the two source columns
         const typedOnly = ['windForce', 'newSnowCm', 'snowType', 'snowBase', 'snowCover'].includes(f.key);
@@ -239,6 +238,20 @@
         else { box.value = ''; box.classList.remove('wx-from-station'); }
         updateRestore(key);
       }));
+    }
+
+    /**
+     * Shows the words of a reading in their drop-down. Words that are not in the list (an older reading) are added for this
+     * reading only, so that correcting it does not lose them. '' takes the added choice away again.
+     */
+    function setWords(box, words) {
+      box.querySelectorAll('option[data-old]').forEach(o => o.remove());
+      if (words && ![...box.options].some(o => o.value === words)) {
+        const old = new Option(words, words);
+        old.dataset.old = '1';
+        box.add(old);
+      }
+      box.value = words;
     }
 
     /** The "↺" shows only when a value was typed AND the web has one to come back to */
@@ -388,7 +401,7 @@
     function resetForm() {
       editing = null; webResult = null; stationResult = null; webForTime = null;
       el('recorded-at').value = toLocalInput(new Date());
-      WS.KEYS.forEach(k => { el(`in-${k}`).value = ''; el(`in-${k}`).classList.remove('wx-from-station'); });
+      WS.KEYS.forEach(k => { const box = el(`in-${k}`); if (WS.fieldOf(k).type === 'text') setWords(box, ''); else box.value = ''; box.classList.remove('wx-from-station'); });
       el('comment').value = '';
       el('form-title').textContent = '☀️ Relevé Météo';
       el('save-btn').textContent = 'Enregistrer la météo';
@@ -441,8 +454,9 @@
       el('recorded-at').value = toLocalInput(toDate(record.recordedAt));
       WS.KEYS.forEach(k => {
         const v = record.manual && record.manual[k];
-        // free words saved when the box was a drop-down hold an id: the box shows its words
-        el(`in-${k}`).value = v === null || v === undefined ? '' : (WS.fieldOf(k).type === 'text' ? WS.wordsOf(WS.fieldOf(k), v) : v);
+        const empty = v === null || v === undefined;
+        if (WS.fieldOf(k).type === 'text') setWords(el(`in-${k}`), empty ? '' : WS.wordsOf(WS.fieldOf(k), v));
+        else el(`in-${k}`).value = empty ? '' : v;
       });
       el('comment').value = record.comment || '';
       // the web values are those read when the reading was saved: they are not read again

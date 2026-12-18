@@ -25,8 +25,8 @@ const WeatherService = (() => {
   // In the order of the form (the customer's priority). windForce, the snow depths and the three snow words exist only typed
   // by hand: Environment Canada does not give them.
   //   type 'number'  a number between min and max;  'choice'  one of `choices` (the id is stored);
-  //   type 'text'    free words (at most TEXT_MAX characters), `suggestions` (id -> words) are only offered in the box: what is stored
-  //                  is the words. A reading saved when these were drop-downs holds an id: wordsOf() shows it as its words.
+  //   type 'text'    words (at most TEXT_MAX characters), picked in a drop-down from `suggestions` (id -> words): what is stored is
+  //                  the words, so an older reading keeps its own. An older reading may hold an id: wordsOf() shows it as its words.
   // snowType / snowBase / snowCover keep their keys (the saved readings) and are shown as Surface / Base / Couverture.
   const TEXT_MAX = 60;
   const FIELDS = [
@@ -44,8 +44,15 @@ const WeatherService = (() => {
   const KEYS = FIELDS.map(f => f.key);
   /** What the public document may hold in `measures`: the fields, and the snow totals worked out from newSnowCm */
   const PUBLIC_KEYS = KEYS.concat(['newSnow48Cm', 'newSnow7dCm', 'newSnowSeasonCm']);
-  /** The words of a typed-words value: the suggestion when it is an id (older readings), else the text itself */
-  const wordsOf = (f, value) => (f.suggestions && Object.prototype.hasOwnProperty.call(f.suggestions, value)) ? f.suggestions[value] : String(value);
+  // ids of choices that are no longer in the lists, still found in older readings
+  const OLD_WORDS = {
+    snowType: { 'poudreuse-lourde': 'Poudreuse lourde', granulaire: 'Granulaire', mouillee: 'Neige mouillée', croutee: 'Croûtée', glacee: 'Glacée' },
+    snowBase: { solide: 'Solide', mou: 'Mou', glace: 'Glacé', mince: 'Mince' },
+    snowCover: { excellente: 'Excellente', insuffisante: 'Insuffisante' }
+  };
+  const has = (list, key) => !!list && Object.prototype.hasOwnProperty.call(list, key);
+  /** The words of a words value: those of the list when it is an id (older readings), else the text itself */
+  const wordsOf = (f, value) => has(f.suggestions, value) ? f.suggestions[value] : has(OLD_WORDS[f.key], value) ? OLD_WORDS[f.key][value] : String(value);
   const fieldOf = key => FIELDS.find(f => f.key === key);
 
   const config = () => APP_CONFIG.weather;
