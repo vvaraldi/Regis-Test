@@ -72,6 +72,14 @@
     #weather-form .section-card__body { padding-top: 0.5rem; padding-bottom: 0.5rem; }
     .wx-row { padding: 0.15rem 0; }
 
+    /* the snow part: no source gives any of it, so the four boxes sit on ONE line, each under its name */
+    #snow-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem 1.25rem; }
+    .wx-row--snow { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 0.25rem; border-bottom: 0; }   /* a long name takes two lines: the boxes stay level */
+    .wx-row--snow .wx-input-wrap, .wx-row--snow .form-select { width: 100%; }
+    .wx-row--snow input.form-input { width: 100%; text-align: left; padding-left: 0.75rem; }
+    @media (max-width: 900px) { #snow-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 640px) { #snow-grid { grid-template-columns: 1fr; } }
+
     .wx-day { display: block; font-size: 0.8rem; color: var(--theme-text-secondary); }
     .wx-list-nav { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
     .wx-src { font-size: 0.7rem; color: var(--theme-text-secondary); margin-left: 0.2rem; }
@@ -113,7 +121,7 @@
             <h3 class="wx-part">❄️ Neige</h3>
             <!-- Calculated from the "snow added" of the readings of the season: nothing to type or correct here -->
             <div class="wx-snow" id="snow-totals" aria-live="polite" hidden></div>
-            <div class="wx-grid" id="snow-grid"></div>
+            <div id="snow-grid"></div>
           </div>
 
           <div class="form-group" style="margin-top: 1rem;">
@@ -231,11 +239,11 @@
             ? `<select class="form-select" id="in-${f.key}"><option value="">—</option>${Object.values(f.suggestions).map(label => `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`).join('')}</select>`
             : `<input type="number" class="form-input" id="in-${f.key}" step="${f.step}" min="${f.min}" max="${f.max}" inputmode="decimal" autocomplete="off">`;
         // what no source gives (wind force, the snow depths and words) has no source at all: the box takes the room of the two source columns
-        const typedOnly = ['windForce', 'newSnowCm', 'snowType', 'snowBase', 'snowCover'].includes(f.key);
-        return `<div class="wx-row${typedOnly ? ' wx-row--typed' : ''}" data-key="${f.key}">
-          <label class="wx-label" for="in-${f.key}">${f.label}${unit}</label>
+        const snow = SNOW_KEYS.includes(f.key);   // the snow part has no source cells at all
+        return `<div class="wx-row${snow ? ' wx-row--snow' : ''}" data-key="${f.key}">
+          <label class="wx-label" for="in-${f.key}">${f.label}${unit}</label>${snow ? '' : `
           <div class="wx-web wx-web--none" id="web-${f.key}">—</div>
-          <div class="wx-station wx-station--none" id="station-${f.key}">—</div>
+          <div class="wx-station wx-station--none" id="station-${f.key}">—</div>`}
           <div class="wx-input-wrap">${input}<button type="button" class="wx-restore" data-restore="${f.key}" title="Reprendre la valeur de la station (ou d'Environnement Canada)">↺</button></div>
         </div>`;
       };
@@ -279,6 +287,7 @@
     function showWebValues() {
       WS.FIELDS.forEach(f => {
         const box = el(`web-${f.key}`);
+        if (!box) { updateRestore(f.key); return; }   // the snow part: no source cells
         const w = webResult && webResult.fields && webResult.fields[f.key];
         if (!w) { box.className = 'wx-web wx-web--none'; box.textContent = '—'; }
         else {
@@ -526,7 +535,7 @@
         const season = await WS.list(db, firebase, WeatherPublic.seasonStartOf(now), new Date(now.getTime() + 86400000));
         const latest = season.length ? toDate(season[season.length - 1].recordedAt) : null;
         const t = WeatherPublic.snowTotals(WS.snowData(season, now), latest, now.getTime());
-        box.innerHTML = `<span>❄️ Neige 24 h <strong>${num(t.h24)} cm</strong></span><span>48 h <strong>${num(t.h48)} cm</strong></span><span>7 jours <strong>${num(t.d7)} cm</strong></span><span>Saison <strong>${num(t.season)} cm</strong></span>`
+        box.innerHTML = `<span>24 h <strong>${num(t.h24)} cm</strong></span><span>48 h <strong>${num(t.h48)} cm</strong></span><span>7 jours <strong>${num(t.d7)} cm</strong></span><span>Saison <strong>${num(t.season)} cm</strong></span>`
           + `<span>${t.lastAt ? `Dernière neige : <strong>${num(t.lastCm)} cm</strong>, le ${escapeHtml(WeatherPublic.snowWhen(t.lastAt))}` : 'Aucune neige ajoutée cette saison'}</span>`;
         box.hidden = false;
       } catch (err) {
