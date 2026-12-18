@@ -250,8 +250,8 @@
       el('fields-grid').innerHTML = WS.FIELDS.filter(f => !SNOW_KEYS.includes(f.key)).map(rowHtml).join('');
       el('snow-grid').innerHTML = WS.FIELDS.filter(f => SNOW_KEYS.includes(f.key)).map(rowHtml).join('');
       WS.FIELDS.forEach(f => {
-        el(`in-${f.key}`).addEventListener('input', () => { touched.add(f.key); el(`in-${f.key}`).classList.remove('wx-from-station'); updateRestore(f.key); clearErrors(); });
-        el(`in-${f.key}`).addEventListener('change', () => { touched.add(f.key); updateRestore(f.key); });
+        el(`in-${f.key}`).addEventListener('input', () => { el(`in-${f.key}`).classList.remove('wx-from-station'); updateRestore(f.key); clearErrors(); });
+        el(`in-${f.key}`).addEventListener('change', () => updateRestore(f.key));
       });
       document.querySelectorAll('[data-restore]').forEach(b => b.addEventListener('click', () => {
         const key = b.dataset.restore, s = stationResult && stationResult.fields && stationResult.fields[key];
@@ -260,30 +260,6 @@
         else { box.value = ''; box.classList.remove('wx-from-station'); }
         updateRestore(key);
       }));
-    }
-
-    // ---- what the snow part of a NEW reading holds by default ----
-    let seasonReadings = [];   // oldest first, read for the snow totals
-    const touched = new Set();   // the boxes changed by hand: a default never replaces them
-
-    /** 0 cm added; base, surface and couverture as in the reading before this one (blank when it did not say) */
-    function applyDefaults() {
-      if (editing) return;
-      const at = readAt();
-      const previous = [...seasonReadings].reverse().find(r => toDate(r.recordedAt) <= at);
-      SNOW_KEYS.filter(k => !touched.has(k)).forEach(k => {
-        const f = WS.fieldOf(k);
-        if (f.type === 'number') { el(`in-${k}`).value = '0'; return; }
-        const value = previous && previous.manual && previous.manual[k];
-        const words = value ? WS.wordsOf(f, value) : '';
-        el(`in-${k}`).value = Object.values(f.suggestions).includes(words) ? words : '';   // words no longer in the list are not carried on
-      });
-    }
-
-    /** True when nothing was typed or loaded: the defaults alone are not a reading */
-    function onlyDefaults() {
-      const loaded = [webResult, stationResult].some(r => r && r.fields && Object.keys(r.fields).length);
-      return !loaded && WS.KEYS.every(k => el(`in-${k}`).value === '' || (SNOW_KEYS.includes(k) && !touched.has(k)));
     }
 
     /**
@@ -460,15 +436,12 @@
       setWebNotes([]);
       clearErrors();
       showWebValues();
-      touched.clear();
-      applyDefaults();
     }
 
     async function saveReading(e) {
       if (e) e.preventDefault();
       if (saving) return;
       clearErrors();
-      if (!editing && onlyDefaults()) { showErrors({ values: 'Entrez au moins une valeur.' }); return; }
       saving = true;
       el('save-btn').disabled = true;
       const user = { uid: currentUser.uid, name: (typeof currentUserData !== 'undefined' && currentUserData && currentUserData.name) || currentUser.email || '' };
@@ -560,8 +533,6 @@
       try {
         const now = new Date();
         const season = await WS.list(db, firebase, WeatherPublic.seasonStartOf(now), new Date(now.getTime() + 86400000));
-        seasonReadings = season;
-        applyDefaults();
         const latest = season.length ? toDate(season[season.length - 1].recordedAt) : null;
         const t = WeatherPublic.snowTotals(WS.snowData(season, now), latest, now.getTime());
         box.innerHTML = `<span>24 h <strong>${num(t.h24)} cm</strong></span><span>48 h <strong>${num(t.h48)} cm</strong></span><span>7 jours <strong>${num(t.d7)} cm</strong></span><span>Saison <strong>${num(t.season)} cm</strong></span>`
@@ -661,7 +632,7 @@
       el('reset-btn').addEventListener('click', resetForm);
       el('cancel-btn').addEventListener('click', resetForm);
       el('delete-btn').addEventListener('click', () => deleteReading());
-      el('recorded-at').addEventListener('change', () => { clearErrors(); warnIfTimeMoved(); applyDefaults(); });
+      el('recorded-at').addEventListener('change', () => { clearErrors(); warnIfTimeMoved(); });
       el('comment').addEventListener('input', clearErrors);
       periodFilter = PeriodFilter.attach({
         select: el('date-filter'), custom: el('custom-date-range'),
