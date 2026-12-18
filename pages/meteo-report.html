@@ -47,7 +47,7 @@
     .wx-heads { display: block; }
     .wx-head--second { display: none; }
     @media (min-width: 1100px) {
-      .wx-heads, #fields-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.5rem; }
+      .wx-heads, .wx-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.5rem; }
       .wx-head--second { display: grid; }
     }
     @media (max-width: 640px) {
@@ -57,6 +57,10 @@
       .wx-input-wrap, .wx-input-wrap input.form-input, .wx-input-wrap .form-select { width: 100%; }   /* a phone: the box takes its cell */
       .wx-restore { position: static; }
     }
+
+    /* the form in two parts: the weather on top, the snow below a line */
+    .wx-part { font-size: 0.95rem; font-weight: 600; margin: 0 0 0.35rem; }
+    .wx-snow-part { border-top: 2px solid var(--theme-text-secondary, #6b7280); margin-top: 0.9rem; padding-top: 0.6rem; }
 
     /* the snow totals, calculated */
     .wx-snow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; padding: 0.4rem 0.75rem; margin-bottom: 0.5rem; border-radius: 8px; background: var(--theme-bg, #f3f4f6); font-size: 0.9rem; }
@@ -101,11 +105,16 @@
           </div>
           <ul class="wx-web-notes" id="web-notes" hidden></ul>
 
-          <!-- Calculated from the "snow added" of the readings of the season: nothing to type or correct here -->
-          <div class="wx-snow" id="snow-totals" aria-live="polite" hidden></div>
-
+          <h3 class="wx-part">🌡️ Météo</h3>
           <div class="wx-heads" aria-hidden="true"><div class="wx-head"><div>Mesure</div><div>Env. Canada</div><div>Station</div><div>Votre valeur</div></div><div class="wx-head wx-head--second"><div>Mesure</div><div>Env. Canada</div><div>Station</div><div>Votre valeur</div></div></div>
-          <div id="fields-grid"></div>
+          <div class="wx-grid" id="fields-grid"></div>
+
+          <div class="wx-snow-part">
+            <h3 class="wx-part">❄️ Neige</h3>
+            <!-- Calculated from the "snow added" of the readings of the season: nothing to type or correct here -->
+            <div class="wx-snow" id="snow-totals" aria-live="polite" hidden></div>
+            <div class="wx-grid" id="snow-grid"></div>
+          </div>
 
           <div class="form-group" style="margin-top: 1rem;">
             <label class="form-label" for="comment">Commentaire <span class="form-hint">(optionnel)</span></label>
@@ -209,8 +218,11 @@
     }
 
     // ---- the form ----
+    // shown below the line, in the "Neige" part; every other measure is in the "Météo" part above
+    const SNOW_KEYS = ['newSnowCm', 'snowBase', 'snowType', 'snowCover'];
+
     function buildFields() {
-      el('fields-grid').innerHTML = WS.FIELDS.map(f => {
+      const rowHtml = f => {
         const unit = f.unit ? ` <span class="wx-unit">(${f.unit})</span>` : '';
         // choice: a drop-down (the id is its value); text: a drop-down whose value is the words themselves; number: a number box
         const input = f.type === 'choice'
@@ -226,7 +238,9 @@
           <div class="wx-station wx-station--none" id="station-${f.key}">—</div>
           <div class="wx-input-wrap">${input}<button type="button" class="wx-restore" data-restore="${f.key}" title="Reprendre la valeur de la station (ou d'Environnement Canada)">↺</button></div>
         </div>`;
-      }).join('');
+      };
+      el('fields-grid').innerHTML = WS.FIELDS.filter(f => !SNOW_KEYS.includes(f.key)).map(rowHtml).join('');
+      el('snow-grid').innerHTML = WS.FIELDS.filter(f => SNOW_KEYS.includes(f.key)).map(rowHtml).join('');
       WS.FIELDS.forEach(f => {
         el(`in-${f.key}`).addEventListener('input', () => { el(`in-${f.key}`).classList.remove('wx-from-station'); updateRestore(f.key); clearErrors(); });
         el(`in-${f.key}`).addEventListener('change', () => updateRestore(f.key));
