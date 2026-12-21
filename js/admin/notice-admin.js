@@ -1,11 +1,14 @@
 /**
- * NoticeAdmin - the "Avis par courriel" tab of Administration (every administrator): who is told about the openings, closings and new weather
- * readings, how long the changes are gathered before ONE e-mail goes, the quiet hours, and a preview of the e-mail.
+ * NoticeAdmin - the "Avis par courriel" tab of Administration (system admin): who is told about the openings, closings and new weather
+ * readings ("Statut et météo", column `active`) and about new or changed infractions (column `infractions`), how long the status changes are
+ * gathered before ONE e-mail goes, the quiet hours (Statut et météo only), and a preview of the Statut et météo e-mail.
  *
- * Data (rules: any administrator reads and writes; see functions/status-notices.js for what the functions do with it):
- *   notice_settings/config      { enabled, waitMinutes (1-10), quietEnabled, quietFrom, quietTo }  + the report the function writes back:
+ * Data (rules: the system admin reads and writes; see functions/status-notices.js and functions/infraction-notices.js for what the functions do with it):
+ *   notice_settings/config      { enabled, waitMinutes (1-10), quietEnabled, quietFrom, quietTo }  + the report the functions write back:
  *                               lastSendAt, lastResult ('ok' | 'error' | 'training'), lastError, lastChanges, lastWeather, lastRecipients, lastNote
- *   notice_recipients/<id>      { name, email, active, consent, createdBy, createdAt }   the list (not necessarily Regis users)
+ *                               and, for the infraction e-mails: infractionLastAt, infractionLastResult ('ok' | 'error' | 'training' | 'limit'),
+ *                               infractionLastError, infractionLastRecipients, infractionLastNote
+ *   notice_recipients/<id>      { name, email, active, infractions, consent, createdBy, createdAt }   the list (not necessarily Regis users)
  *   notice_queue/<id>           the changes waiting (written by the functions only; read here to show what is waiting and to preview)
  *
  * Requires: firebase (window.db), NoticeText (js/services/notice-text.js), the markup #notices-tab of user-management.html.
@@ -113,6 +116,19 @@ const NoticeAdmin = (() => {
       else last = when(config.lastSendAt) + ' : ' + (config.lastNote || what);
     }
     el('nt-last').textContent = last;
+    // the e-mail of the last infraction (sent right away, written by the function noticeOnInfraction)
+    let inf = 'Pas encore d’avis d’infraction.';
+    const res = config && config.infractionLastResult;
+    if (config && config.infractionLastAt) {
+      if (res === 'ok') inf = when(config.infractionLastAt) + ' : envoyé à ' + plural(config.infractionLastRecipients || 0, 'personne', 'personnes') + (config.infractionLastNote ? ' (' + config.infractionLastNote + ').' : '.');
+      else if (res === 'error') inf = when(config.infractionLastAt) + ' : échec.';
+      else inf = when(config.infractionLastAt) + ' : ' + (config.infractionLastNote || '');
+    }
+    el('nt-inf-last').textContent = inf;
+    const infFailed = res === 'error' || res === 'limit';
+    el('nt-inf-error').hidden = !infFailed;
+    el('nt-inf-error').textContent = res === 'error' ? 'Le dernier avis d’infraction n’est pas parti (il n’est pas réessayé) : ' + (config.infractionLastError || 'erreur inconnue')
+      : res === 'limit' ? (config.infractionLastNote || 'Limite de courriels par heure atteinte.') : '';
     renderPending();
   }
 
@@ -136,14 +152,17 @@ const NoticeAdmin = (() => {
     const sorted = people.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr'));
     el('nt-people-tbody').innerHTML = sorted.length ? sorted.map(p => `<tr>
         <td>${esc(p.name)}</td><td>${esc(p.email)}</td>
-        <td><label class="nt-check"><input type="checkbox" data-person="${esc(p.id)}" ${p.active !== false ? 'checked' : ''} aria-label="${esc(p.name)} reçoit les avis"> ${p.active !== false ? 'Oui' : 'Non'}</label></td>
+        <td><label class="nt-check"><input type="checkbox" data-person="${esc(p.id)}" ${p.active !== false ? 'checked' : ''} aria-label="${esc(p.name)} reçoit Statut et météo"> ${p.active !== false ? 'Oui' : 'Non'}</label></td>
+        <td><label class="nt-check"><input type="checkbox" data-infractions="${esc(p.id)}" ${p.infractions === true ? 'checked' : ''} aria-label="${esc(p.name)} reçoit les avis d’infractions"> ${p.infractions === true ? 'Oui' : 'Non'}</label></td>
         <td><button type="button" class="btn btn-ghost btn-sm" data-remove="${esc(p.id)}" aria-label="Retirer ${esc(p.name)} de la liste">🗑️ Retirer</button></td></tr>`).join('')
-      : '<tr><td colspan="4">Personne dans la liste.</td></tr>';
+      : '<tr><td colspan="5">Personne dans la liste.</td></tr>';
     const active = people.filter(p => p.active !== false).length;
+    const withInf = people.filter(p => p.infractions === true).length;
     el('nt-people-hint').textContent = !people.length ? 'La liste est vide : personne ne recevra de courriel.'
-      : !active ? 'Personne n’est coché : personne ne recevra de courriel.'
-      : plural(active, 'personne reçoit', 'personnes reçoivent') + ' les avis, sur ' + people.length + ' dans la liste (' + MAX_PEOPLE + ' au plus).';
+      : !active && !withInf ? 'Personne n’est coché : personne ne recevra de courriel.'
+      : plural(active, 'personne reçoit', 'personnes reçoivent') + ' Statut et météo, ' + plural(withInf, 'personne reçoit', 'personnes reçoivent') + ' les avis d’infractions, sur ' + people.length + ' dans la liste (' + MAX_PEOPLE + ' au plus).';
     el('nt-people-tbody').querySelectorAll('[data-person]').forEach(box => box.addEventListener('change', () => setActive(box.dataset.person, box.checked)));
+    el('nt-people-tbody').querySelectorAll('[data-infractions]').forEach(box => box.addEventListener('change', () => setInfractions(box.dataset.infractions, box.checked)));
     el('nt-people-tbody').querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => removePerson(btn.dataset.remove)));
   }
 
@@ -179,7 +198,7 @@ const NoticeAdmin = (() => {
     el('nt-add-error').hidden = !why;
     if (why) return;
     try {
-      await window.db.collection('notice_recipients').add({ name: input.name.trim(), email: input.email.trim(), active: true, consent: true, createdBy: user, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      await window.db.collection('notice_recipients').add({ name: input.name.trim(), email: input.email.trim(), active: true, infractions: false, consent: true, createdBy: user, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
       el('nt-add-name').value = ''; el('nt-add-email').value = ''; el('nt-add-consent').checked = false;
       toast('Personne ajoutée à la liste.', 'success');
     } catch (e) {
@@ -191,6 +210,11 @@ const NoticeAdmin = (() => {
 
   async function setActive(id, active) {
     try { await window.db.collection('notice_recipients').doc(id).update({ active, updatedBy: user, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+    catch (e) { console.error('Notice list:', e); toast('Impossible de modifier cette personne.', 'error'); }
+  }
+
+  async function setInfractions(id, infractions) {
+    try { await window.db.collection('notice_recipients').doc(id).update({ infractions, updatedBy: user, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); }
     catch (e) { console.error('Notice list:', e); toast('Impossible de modifier cette personne.', 'error'); }
   }
 

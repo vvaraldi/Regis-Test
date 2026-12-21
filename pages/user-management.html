@@ -1276,38 +1276,42 @@
         #notices-tab .nt-people td, #notices-tab .nt-people th { vertical-align: middle; padding-right: 1.25rem; }
         #notices-tab .nt-preview { white-space: pre-wrap; word-break: break-word; background: var(--theme-surface-alt, #f3f4f6); border: 1px solid var(--theme-border, #e5e7eb); border-radius: 8px; padding: 0.9rem 1rem; font-family: inherit; font-size: 0.92rem; max-width: 46rem; }
         #notices-tab .nt-check { display: flex; align-items: center; gap: 0.5rem; }
+        #notices-tab .nt-subtitle { margin: 1.5rem 0 0.75rem; padding-top: 1rem; border-top: 1px solid var(--theme-border, #e5e7eb); font-size: 1rem; font-weight: 600; }
+        #notices-tab .nt-only { margin-left: 0.5rem; font-size: 0.8rem; font-weight: 400; color: var(--theme-text-secondary, #6b7280); }
       </style>
       <div class="data-export-section">
         <div class="data-export-section__header">
           <span>📧</span>
-          <h3>Avis par courriel : ouvertures, fermetures, météo et mot du jour</h3>
+          <h3>Avis par courriel : statut, météo, mot du jour et infractions</h3>
         </div>
         <p class="data-export-section__description">
-          Les personnes de la liste ci-dessous reçoivent <strong>un seul courriel groupé</strong> quand des pistes, remontées, sous-bois ou parcs à neige
+          <strong>Statut et météo</strong> : les personnes cochées dans la colonne « Statut et météo » de la liste ci-dessous reçoivent <strong>un seul courriel groupé</strong> quand des pistes, remontées, sous-bois ou parcs à neige
           ouvrent ou ferment, quand un nouveau relevé météo (saisi à la main) est enregistré et quand un nouveau mot du jour est écrit. Les changements s'accumulent pendant le délai choisi,
           puis partent ensemble : une piste ouverte puis refermée dans ce délai n'est pas mentionnée. Seule l'activité de la saison est suivie.
           Les codes techniques des remontées ne déclenchent jamais de courriel.
+        </p>
+        <p class="data-export-section__description" id="nt-infractions-description">
+          <strong>Infractions</strong> : les personnes cochées dans la colonne « Infractions » reçoivent <strong>tout de suite</strong> un courriel pour chaque nouvelle infraction
+          ou chaque modification d'une infraction (ski et vélo), avec le lien vers le rapport. Ces courriels n'ont ni délai, ni heures silencieuses, et la mise en pause ne les arrête pas :
+          pour ne plus en recevoir, il suffit de décocher la case « Infractions ».
         </p>
         <div class="export-form-row" style="align-items: center;">
           <span class="badge badge-warning" id="nt-state">…</span>
           <button type="button" class="btn btn-secondary" id="nt-toggle-btn">▶ Mettre en marche</button>
         </div>
-        <p id="nt-pause-note" class="export-status" hidden style="display:block;">⏸ En pause : rien n'est collecté ni envoyé. Ce qui attendait est jeté : à la reprise, aucun ancien changement n'est envoyé.</p>
+        <p id="nt-pause-note" class="export-status" hidden style="display:block;">⏸ Statut et météo en pause : rien n'est collecté ni envoyé. Ce qui attendait est jeté : à la reprise, aucun ancien changement n'est envoyé. (Les courriels d'infractions ne sont pas concernés.)</p>
         <p id="nt-error" class="alert alert-danger" hidden></p>
+        <p id="nt-inf-error" class="alert alert-danger" hidden></p>
         <table class="data-table" style="max-width: 680px; margin-top: 1rem;">
           <tbody>
             <tr><th scope="row">Dernier envoi</th><td id="nt-last">…</td></tr>
             <tr><th scope="row">En attente</th><td id="nt-pending">…</td></tr>
             <tr><th scope="row">Prochain envoi</th><td id="nt-next">—</td></tr>
+            <tr><th scope="row">Dernier avis d'infraction</th><td id="nt-inf-last">…</td></tr>
           </tbody>
         </table>
-      </div>
 
-      <div class="data-export-section">
-        <div class="data-export-section__header">
-          <span>🕒</span>
-          <h3>Délai et heures silencieuses (heure de l'Est)</h3>
-        </div>
+        <h4 class="nt-subtitle">🕒 Délai et heures silencieuses (heure de l'Est) <span class="nt-only">Statut et météo seulement</span></h4>
         <form id="nt-form" novalidate>
           <div class="export-form-row">
             <div class="form-group">
@@ -1336,11 +1340,11 @@
       <div class="data-export-section">
         <div class="data-export-section__header">
           <span>👥</span>
-          <h3>Personnes de la liste</h3>
+          <h3>Liste des personnes notifiées</h3>
         </div>
         <p class="form-hint" id="nt-people-hint">…</p>
         <table class="data-table nt-people" style="max-width: 760px;">
-          <thead><tr><th scope="col">Nom</th><th scope="col">Courriel</th><th scope="col">Reçoit les avis</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+          <thead><tr><th scope="col">Nom</th><th scope="col">Courriel</th><th scope="col">Statut et météo</th><th scope="col">Infractions</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
           <tbody id="nt-people-tbody"></tbody>
         </table>
         <form id="nt-add-form" novalidate style="margin-top: 1rem;">
@@ -1359,15 +1363,16 @@
           <p id="nt-add-error" class="alert alert-danger" hidden></p>
         </form>
         <p class="form-hint">
-          Ces personnes n'ont pas besoin d'un compte Régis. Tous les courriels sont envoyés <strong>dans un seul message</strong> : chaque personne voit l'adresse des autres.
-          Chaque courriel indique comment quitter la liste : il suffit de la retirer ici.
+          Une personne ajoutée reçoit d'abord « Statut et météo » ; cochez « Infractions » dans le tableau pour qu'elle reçoive aussi les avis d'infractions.
+          Ces personnes n'ont pas besoin d'un compte Régis. Les courriels d'un même type sont envoyés <strong>dans un seul message</strong> : chaque personne voit l'adresse des autres personnes de ce type.
+          Chaque courriel indique comment quitter la liste : il suffit de décocher la case ici (ou de retirer la personne).
         </p>
       </div>
 
       <div class="data-export-section">
         <div class="data-export-section__header">
           <span>👁️</span>
-          <h3>Aperçu du courriel</h3>
+          <h3>Aperçu du courriel de Statut et météo</h3>
         </div>
         <div class="export-form-row" style="align-items: center;">
           <button type="button" class="btn btn-secondary" id="nt-preview-btn">Voir le courriel</button>

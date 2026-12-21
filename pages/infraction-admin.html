@@ -197,9 +197,40 @@
           } catch (e) {
             console.error('Error loading sectors:', e);
           }
-          loadInfractions();
+          await loadInfractions();
+          await openFromLink();
         }
       });
+    }
+
+    // The link of the e-mail for a new or changed infraction: infraction-admin.html?id=<report>&network=ski|bike opens that report.
+    // Another activity than the one on screen: the page switches to it (an administrator holding both) - once, so it can never loop.
+    async function openFromLink() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id');
+      if (!id) return;
+      const net = params.get('network');
+      if (net && net !== Network.current() && Network.ids.includes(net)) {
+        const key = 'infractionLink:' + id + ':' + net;
+        if (Network.allows(net) && Network.canSwitch() && !sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          await Network.set(net);   // the page reloads on that activity, then comes back here
+          return;
+        }
+        showToast('Cette infraction est dans une autre activité, à laquelle vous ne pouvez pas accéder ici.', 'error');
+        return;
+      }
+      let found = infractionsData.some(i => i.id === id);
+      if (!found) {   // archived, or not in the list that was read
+        let data = null;
+        try { const snap = await db.collection('infractions').doc(id).get(); data = snap.exists ? snap.data() : null; } catch (e) { console.error('Error reading the infraction:', e); }
+        if (!data || !Network.matches(data)) { showToast('Infraction introuvable.', 'error'); return; }
+        if (data.archived) { showArchived = true; document.getElementById('show-archived').checked = true; }
+        await loadInfractions();
+        found = infractionsData.some(i => i.id === id);
+      }
+      if (found) openDetail(id);
+      else showToast('Infraction introuvable.', 'error');
     }
 
     function bindEvents() {
