@@ -469,7 +469,7 @@
         📧 Avis par courriel
       </button>
       <button class="admin-tabs__btn" data-tab="station" id="station-tab-btn" onclick="switchTab('station')" style="display: none;">
-        🌦️ Station météo
+        🌦️ Météo
       </button>
       <button class="admin-tabs__btn" data-tab="summary" id="summary-tab-btn" onclick="switchTab('summary')" style="display: none;">
         📄 Bilan de saison
@@ -1258,14 +1258,16 @@
       </div>
     </div>
 
-    <!-- TAB: WEATHER STATION (system admin): the connection to the Davis station of the mountain - content to come -->
+    <!-- TAB: MÉTÉO (system admin; the tab id stays "station": the Davis station of the mountain will come here too): the switch for the weather in the reports (js/admin/weather-reports-setting.js) -->
     <div class="admin-tab-content" id="station-tab">
-      <div class="data-export-section">
+      <div class="data-export-section" id="weather-settings">
         <div class="data-export-section__header">
-          <span>🌦️</span>
-          <h3>Station météo du Mont Orford</h3>
+          <span>⚙️</span>
+          <h3>Météo dans les rapports</h3>
         </div>
-        <p class="data-export-section__description" id="station-tab-placeholder">Contenu à venir plus tard.</p>
+        <p class="data-export-section__description">Quand c'est activé, la fiche d'un rapport (pages Gestion des Inspections, Infractions, Signalisations et Entretien) affiche le relevé météo le plus proche de l'heure du rapport, avec le jour et l'heure du relevé. Rien n'est copié dans le rapport. Désactiver réduit le nombre de lectures de la base de données (le changement peut prendre jusqu'à 10 minutes à atteindre les autres utilisateurs).</p>
+        <label class="form-check"><input type="checkbox" class="form-check-input" id="show-in-reports" disabled> <span class="form-check-label">Afficher la météo dans les rapports</span></label>
+        <span id="show-in-reports-status" role="status" style="margin-left: 0.75rem; font-size: 0.875rem;"></span>
       </div>
     </div>
     <!-- TAB: E-MAIL NOTICES (js/admin/notice-admin.js; every administrator): who is told, when, and what the e-mail looks like -->
@@ -1285,15 +1287,9 @@
           <h3>Avis par courriel : statut, météo, mot du jour et infractions</h3>
         </div>
         <p class="data-export-section__description">
-          <strong>Statut et météo</strong> : les personnes cochées dans la colonne « Statut et météo » de la liste ci-dessous reçoivent <strong>un seul courriel groupé</strong> quand des pistes, remontées, sous-bois ou parcs à neige
-          ouvrent ou ferment, quand un nouveau relevé météo (saisi à la main) est enregistré et quand un nouveau mot du jour est écrit. Les changements s'accumulent pendant le délai choisi,
+          <strong>Statut et météo</strong> : les changements s'accumulent pendant le délai choisi,
           puis partent ensemble : une piste ouverte puis refermée dans ce délai n'est pas mentionnée. Seule l'activité de la saison est suivie.
           Les codes techniques des remontées ne déclenchent jamais de courriel.
-        </p>
-        <p class="data-export-section__description" id="nt-infractions-description">
-          <strong>Infractions</strong> : les personnes cochées dans la colonne « Infractions » reçoivent <strong>tout de suite</strong> un courriel pour chaque nouvelle infraction
-          ou chaque modification d'une infraction (ski et vélo), avec le lien vers le rapport. Ces courriels n'ont ni délai, ni heures silencieuses, et la mise en pause ne les arrête pas :
-          pour ne plus en recevoir, il suffit de décocher la case « Infractions ».
         </p>
         <div class="export-form-row" style="align-items: center;">
           <span class="badge badge-warning" id="nt-state">…</span>
@@ -1556,6 +1552,8 @@
   <script src="../js/services/sector-service.js"></script>
   <script src="../js/services/volunteer-limits.js"></script>
   <script src="../js/services/weather-service.js"></script>
+  <script src="../js/services/weather-context.js"></script>
+  <script src="../js/admin/weather-reports-setting.js"></script>
   <script src="../js/services/map-service.js"></script>
   <script src="../js/admin/map-calibration.js"></script>
   <script src="../js/services/trail-service.js"></script>
@@ -1617,7 +1615,7 @@
     // TAB NAVIGATION
     // ========================================
     
-    // Sentiers, Cartes, Données, Statut public, Santé, Avis par courriel, Station météo and Bilan de saison are for the system admin only (an admin never sees these tabs)
+    // Sentiers, Cartes, Données, Statut public, Santé, Avis par courriel, Météo (tab id "station") and Bilan de saison are for the system admin only (an admin never sees these tabs)
     const SYSTEM_ADMIN_TABS = ['trails', 'maps', 'data', 'publication', 'health', 'notices', 'station', 'summary'];
 
     function switchTab(tabName) {
@@ -1633,6 +1631,7 @@
         if (!cleanup.hasChildNodes()) DataCleanup.mount(cleanup);   // drawn (and its counts read) the first time the tab is opened
         HiddenReports.show(document.getElementById('hidden-reports'), currentUserData);
       }
+      if (tabName === 'station') WeatherReportsSetting.init({ uid: currentUser.uid, name: currentUserData.name || '' });   // reads the switch the first time the tab is opened
     }
 
     // The export choices are icons: the name and what each holds is said in the line under them (hover, focus or touch)
