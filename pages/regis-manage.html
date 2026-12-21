@@ -170,8 +170,8 @@
     <section class="content-section" id="closures-section" hidden>
       <div class="rg-closures-bar">
         <div class="rg-closures-head">
-          <button type="button" class="rg-closures-arrow" id="closures-toggle" aria-expanded="false" aria-controls="closures" title="Afficher les fermetures temporaires">▸</button>
-          <h2 class="rg-closures-title">Fermetures temporaires</h2>
+          <button type="button" class="rg-closures-arrow" id="closures-toggle" aria-expanded="false" aria-controls="closures" title="Afficher la fermeture temporaire générale d'une activité">▸</button>
+          <h2 class="rg-closures-title">Fermeture temporaire générale d'une activité</h2>
           <span class="rg-closures-alert" id="closures-alert" hidden>fermeture en cours</span>
         </div>
         <div class="rg-closures" id="closures" hidden></div>
@@ -452,7 +452,7 @@
       toggle.hidden = anyClosed;   // nothing to fold while a closure is in progress
       toggle.textContent = open ? '▾' : '▸';
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      toggle.title = open ? 'Replier les fermetures temporaires' : 'Afficher les fermetures temporaires';
+      toggle.title = open ? 'Replier la fermeture temporaire générale d\'une activité' : 'Afficher la fermeture temporaire générale d\'une activité';
       el('closures-alert').hidden = !anyClosed;
     }
     /** The question: closing asks for a reason, reopening says what comes back. Resolves { ok, reason }. */
