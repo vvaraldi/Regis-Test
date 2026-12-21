@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Statistiques et gestion des données des infractions">
+  <meta name="description" content="Statistiques des infractions">
   <meta name="theme-color" content="#dc2626">
   <title>Administration des infractions</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚨</text></svg>">
@@ -18,7 +18,7 @@
   <div id="loading" class="page-loading"><div class="loading-spinner"></div><p class="loading-text">Chargement...</p></div>
 
   <main id="main-content" class="main" style="display: none;">
-    <div class="page-header"><div class="page-header__content"><h1 class="page-title">Administration des infractions</h1><p class="page-subtitle">Statistiques et gestion des données</p></div></div>
+    <div class="page-header"><div class="page-header__content"><h1 class="page-title">Administration des infractions</h1><p class="page-subtitle">Statistiques</p></div></div>
     <div id="admin-root"></div>
   </main>
 
@@ -29,12 +29,11 @@
   <script src="../js/core/firebase-loader.js"></script>
   <script src="../js/core/auth.js"></script>
   <script src="../js/services/photo-service.js"></script>
-  <script src="../js/services/storage-cleanup.js"></script>
   <script src="../js/admin/data-admin.js"></script>
 
   <script>
     // Infractions of the current activity, by season (createdAt: every report has it). The numbers
-    // below are only a description; the page itself (tabs, season, charts, clean-up) is data-admin.js.
+    // below are only a description; the page itself (season, charts) is data-admin.js.
     const stamp = date => firebase.firestore.Timestamp.fromDate(date);
     const toDate = value => (value && value.toDate ? value.toDate() : (value ? new Date(value) : null));
     const tally = (recs, keyOf) => {
@@ -95,28 +94,6 @@
         }
       ],
 
-      management: {
-        async overview() {
-          const snap = await db.collection('infractions').get();
-          let photos = 0;
-          snap.forEach(doc => { photos += PhotoService.photosFrom(doc.data()).length; });
-          return [{ label: 'Infractions', value: snap.size }, { label: 'Photos', value: photos }];
-        },
-        deleteOld: {
-          noun: 'les infractions',
-          backupName: 'backup-infractions',
-          async find(before) {
-            const snap = await db.collection('infractions').where('createdAt', '<=', stamp(before)).get();
-            return snap.docs.filter(doc => Network.matches(doc.data())).map(doc => ({ collection: 'infractions', id: doc.id, data: doc.data() }));
-          },
-          async remove(item) {
-            await PhotoService.deletePhotosFrom(item.data);
-            if (item.data.offenderQRImageUrl) await PhotoService.deletePhotos([{ url: item.data.offenderQRImageUrl }]);
-            await db.collection(item.collection).doc(item.id).delete();
-          }
-        },
-        orphanApp: 'infraction'
-      }
     }));
   </script>
 </body>

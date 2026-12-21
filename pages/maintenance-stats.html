@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Statistiques et gestion des données de l'entretien">
+  <meta name="description" content="Statistiques de l'entretien">
   <meta name="theme-color" content="#059669">
   <title>Administration de l'entretien</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪏</text></svg>">
@@ -18,7 +18,7 @@
   <div id="loading" class="page-loading"><div class="loading-spinner"></div><p class="loading-text">Chargement...</p></div>
 
   <main id="main-content" class="main" style="display: none;">
-    <div class="page-header"><div class="page-header__content"><h1 class="page-title">Administration de l'entretien</h1><p class="page-subtitle">Statistiques et gestion des données</p></div></div>
+    <div class="page-header"><div class="page-header__content"><h1 class="page-title">Administration de l'entretien</h1><p class="page-subtitle">Statistiques</p></div></div>
     <div id="admin-root"></div>
   </main>
 
@@ -30,13 +30,12 @@
   <script src="../js/core/auth.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/sector-service.js"></script>
-  <script src="../js/services/storage-cleanup.js"></script>
   <script src="../js/admin/data-admin.js"></script>
 
   <script>
     // Entretien (daily work logs of the trail builders, bike network), by season (`date` = the day worked).
     // A log holds several work entries, each with its trail, a job description and photos. The numbers
-    // below are only a description; the page itself (tabs, season, charts, clean-up) is data-admin.js.
+    // below are only a description; the page itself (season, charts) is data-admin.js.
     let sectors = [];
 
     const stamp = date => firebase.firestore.Timestamp.fromDate(date);
@@ -111,28 +110,6 @@
         }
       ],
 
-      management: {
-        async overview() {
-          const [logs, volunteers] = await Promise.all([db.collection('maintenance_logs').get(), db.collection('volunteers').get()]);
-          let jobs = 0, photos = 0;
-          logs.forEach(doc => { (doc.data().entries || []).forEach(e => { jobs++; photos += photosOfEntry(e); }); });
-          return [{ label: 'Rapports', value: logs.size }, { label: 'Travaux', value: jobs }, { label: 'Photos', value: photos }, { label: 'Bénévoles inscrits', value: volunteers.size }];
-        },
-        deleteOld: {
-          noun: 'les rapports d\'entretien',
-          backupName: 'backup-entretien',
-          async find(before) {
-            const snap = await db.collection('maintenance_logs').where('date', '<=', stamp(before)).get();
-            return snap.docs.filter(doc => Network.matches(doc.data())).map(doc => ({ collection: 'maintenance_logs', id: doc.id, data: doc.data() }));
-          },
-          async remove(item) {
-            const photos = (item.data.entries || []).flatMap(e => e.photos || []);
-            await PhotoService.deletePhotos(photos);
-            await db.collection(item.collection).doc(item.id).delete();
-          }
-        },
-        orphanApp: 'maintenance'
-      }
     }));
   </script>
 </body>

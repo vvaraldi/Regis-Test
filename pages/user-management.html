@@ -255,6 +255,40 @@
       color: var(--theme-text-secondary);
     }
     
+    /* The export choices: one icon each, on one line (like the application badges of the users) */
+    .export-chips-title { font-size: 0.875rem; font-weight: 600; margin: 0 0 0.5rem; }
+    .export-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .export-chip { position: relative; display: inline-flex; cursor: pointer; }
+    .export-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .export-chip__icon {
+      width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem;
+      border-radius: var(--radius-md); background: var(--theme-surface-alt); border: 2px solid transparent;
+      opacity: 0.35; filter: grayscale(100%); transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .export-chip:hover .export-chip__icon { transform: scale(1.08); border-color: var(--theme-border); }
+    .export-chip input:checked + .export-chip__icon { opacity: 1; filter: none; background: rgba(var(--theme-accent-rgb), 0.15); border-color: var(--theme-accent); }
+    .export-chip input:focus-visible + .export-chip__icon { outline: 3px solid var(--theme-accent); outline-offset: 2px; }
+    .export-chip-hint { font-size: 0.8rem; color: var(--theme-text-secondary); margin: 0.5rem 0 0; min-height: 1.2em; }
+
+    /* The box "Nettoyage des anciennes données" (js/admin/data-cleanup.js, js/services/storage-cleanup.js) */
+    #cleanup-section .cleanup-bar { display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: flex-end; }
+    #cleanup-section .cleanup-bar .form-group { margin-bottom: 0; }
+    #cleanup-section .cleanup-counts { font-size: 0.75rem; color: var(--theme-text-secondary); margin: 0.5rem 0 var(--space-md); }
+    #cleanup-section .cleanup-warning { padding: 0.65rem 1rem; border-radius: var(--radius-md); margin-bottom: var(--space-md); font-size: 0.875rem; background: rgba(245, 158, 11, 0.15); color: #92400e; border: 1px solid rgba(245, 158, 11, 0.3); }
+    [data-theme="dark"] #cleanup-section .cleanup-warning { color: #fcd34d; }
+    #cleanup-section .management-section { background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: var(--space-md); }
+    #cleanup-section .management-section__title { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; }
+    #cleanup-section .management-section__desc { font-size: 0.875rem; color: var(--theme-text-secondary); margin-bottom: 1rem; }
+    #cleanup-section .management-section--danger { border-color: var(--color-danger); }
+    #cleanup-section .management-section--danger .management-section__title { color: var(--color-danger); }
+    #cleanup-section .form-row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+    #cleanup-section .form-row .form-group { flex: 0 1 auto; min-width: 180px; margin-bottom: 0; }
+    #cleanup-section .cleanup-preview { margin: 1rem 0 0; color: var(--color-danger); font-weight: 500; }
+    #cleanup-section .cleanup-message { margin: 0.75rem 0 0; font-size: 0.875rem; }
+    #cleanup-section .cleanup-message:empty { display: none; }
+    #cleanup-section .cleanup-message--ok { color: var(--color-success); }
+    #cleanup-section .cleanup-message--error { color: var(--color-danger); }
+
     .export-form-row {
       display: flex;
       flex-wrap: wrap;
@@ -1045,88 +1079,54 @@
           Exportez les données du système (inspections, infractions, signalisations, entretien) à partir d'une date de début.
         </p>
 
-        <h4 style="font-size: 0.875rem; font-weight: 600; margin-bottom: 0.75rem;">
-          Types de données à exporter :
-        </h4>
-        <div class="export-options">
-          <label class="export-option">
-            <input type="checkbox" id="export-trail-inspections" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🥾 Inspections de sentiers</span>
-              <span class="export-option-desc">trail_inspections + inspections</span>
-            </div>
+        <p class="export-chips-title" id="export-chips-title">Types de données à exporter (cliquez pour choisir) :</p>
+        <div class="export-chips" role="group" aria-labelledby="export-chips-title">
+          <label class="export-chip" data-name="Inspections de sentiers" data-desc="trail_inspections + inspections" title="Inspections de sentiers - trail_inspections + inspections">
+            <input type="checkbox" id="export-trail-inspections" aria-label="Inspections de sentiers" checked>
+            <span class="export-chip__icon" aria-hidden="true">🥾</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-shelter-inspections" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🏠 Inspections d'abris</span>
-              <span class="export-option-desc">shelter_inspections</span>
-            </div>
+          <label class="export-chip" data-name="Inspections d'abris" data-desc="shelter_inspections" title="Inspections d'abris - shelter_inspections">
+            <input type="checkbox" id="export-shelter-inspections" aria-label="Inspections d'abris" checked>
+            <span class="export-chip__icon" aria-hidden="true">🏠</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-infractions" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🚨 Infractions</span>
-              <span class="export-option-desc">infractions</span>
-            </div>
+          <label class="export-chip" data-name="Infractions" data-desc="infractions" title="Infractions - infractions">
+            <input type="checkbox" id="export-infractions" aria-label="Infractions" checked>
+            <span class="export-chip__icon" aria-hidden="true">🚨</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-signalisations" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🚧 Signalisations</span>
-              <span class="export-option-desc">signalisations</span>
-            </div>
+          <label class="export-chip" data-name="Signalisations" data-desc="signalisations" title="Signalisations - signalisations">
+            <input type="checkbox" id="export-signalisations" aria-label="Signalisations" checked>
+            <span class="export-chip__icon" aria-hidden="true">🚧</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-maintenance" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🪏 Entretien</span>
-              <span class="export-option-desc">maintenance_logs (CSV : une ligne par travail)</span>
-            </div>
+          <label class="export-chip" data-name="Entretien" data-desc="maintenance_logs (CSV : une ligne par travail)" title="Entretien - maintenance_logs (CSV : une ligne par travail)">
+            <input type="checkbox" id="export-maintenance" aria-label="Entretien" checked>
+            <span class="export-chip__icon" aria-hidden="true">🪏</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-jobs" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🛠️ Jobs</span>
-              <span class="export-option-desc">jobs (CSV : une ligne par job; créés depuis la date de début, plus tous les jobs encore ouverts)</span>
-            </div>
+          <label class="export-chip" data-name="Jobs" data-desc="jobs (CSV : une ligne par job; créés depuis la date de début, plus tous les jobs encore ouverts)" title="Jobs - jobs (CSV : une ligne par job; créés depuis la date de début, plus tous les jobs encore ouverts)">
+            <input type="checkbox" id="export-jobs" aria-label="Jobs" checked>
+            <span class="export-chip__icon" aria-hidden="true">🛠️</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-meteo" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🌦️ Météo</span>
-              <span class="export-option-desc">weather_records (CSV : une ligne par relevé, valeurs saisies et valeurs du web, en mots; hiver et été, sans filtre d'activité)</span>
-            </div>
+          <label class="export-chip" data-name="Météo" data-desc="weather_records (CSV : une ligne par relevé, valeurs saisies et valeurs du web, en mots; hiver et été, sans filtre d'activité)" title="Météo - weather_records (CSV : une ligne par relevé, valeurs saisies et valeurs du web, en mots; hiver et été, sans filtre d'activité)">
+            <input type="checkbox" id="export-meteo" aria-label="Météo" checked>
+            <span class="export-chip__icon" aria-hidden="true">🌦️</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-messages" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">💬 Mot du jour</span>
-              <span class="export-option-desc">daily_messages (CSV : une ligne par message, avec les heures d'écriture et de dernière modification; depuis la date de début)</span>
-            </div>
+          <label class="export-chip" data-name="Mot du jour" data-desc="daily_messages (CSV : une ligne par message, avec les heures d'écriture et de dernière modification; depuis la date de début)" title="Mot du jour - daily_messages (CSV : une ligne par message, avec les heures d'écriture et de dernière modification; depuis la date de début)">
+            <input type="checkbox" id="export-messages" aria-label="Mot du jour" checked>
+            <span class="export-chip__icon" aria-hidden="true">💬</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-trails" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🧭 Sentiers et remontées</span>
-              <span class="export-option-desc">trails : l'état actuel (catégorie, difficulté, longueur, surface, statut, commentaire), sentiers masqués compris, sans filtre de date</span>
-            </div>
+          <label class="export-chip" data-name="Sentiers et remontées" data-desc="trails : l'état actuel (catégorie, difficulté, longueur, surface, statut, commentaire), sentiers masqués compris, sans filtre de date" title="Sentiers et remontées - trails : l'état actuel (catégorie, difficulté, longueur, surface, statut, commentaire), sentiers masqués compris, sans filtre de date">
+            <input type="checkbox" id="export-trails" aria-label="Sentiers et remontées" checked>
+            <span class="export-chip__icon" aria-hidden="true">🧭</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-lift-log" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">🚠 Historique technique des remontées</span>
-              <span class="export-option-desc">lift_log (interne) : codes, mécaniciens, notes et incidents, depuis la date de début</span>
-            </div>
+          <label class="export-chip" data-name="Historique technique des remontées" data-desc="lift_log (interne) : codes, mécaniciens, notes et incidents, depuis la date de début" title="Historique technique des remontées - lift_log (interne) : codes, mécaniciens, notes et incidents, depuis la date de début">
+            <input type="checkbox" id="export-lift-log" aria-label="Historique technique des remontées" checked>
+            <span class="export-chip__icon" aria-hidden="true">🚠</span>
           </label>
-          <label class="export-option">
-            <input type="checkbox" id="export-status-log" checked>
-            <div class="export-option-label">
-              <span class="export-option-name">📋 Journal des statuts</span>
-              <span class="export-option-desc">status_log : qui a ouvert ou fermé quoi, quand et comment, depuis la date de début</span>
-            </div>
+          <label class="export-chip" data-name="Journal des statuts" data-desc="status_log : qui a ouvert ou fermé quoi, quand et comment, depuis la date de début" title="Journal des statuts - status_log : qui a ouvert ou fermé quoi, quand et comment, depuis la date de début">
+            <input type="checkbox" id="export-status-log" aria-label="Journal des statuts" checked>
+            <span class="export-chip__icon" aria-hidden="true">📋</span>
           </label>
         </div>
+        <p class="export-chip-hint" id="export-chip-hint" aria-live="polite">Passez la souris sur une icône (ou touchez-la) pour voir ce qu'elle contient. Une icône en couleur est exportée, une icône grise ne l'est pas.</p>
 
         <div class="export-form-row">
           <div class="form-group">
@@ -1152,6 +1152,9 @@
 
         <div class="export-status" id="export-status"></div>
       </div>
+
+      <!-- Cleaning of the old data of one application at a time (js/admin/data-cleanup.js) -->
+      <div class="data-export-section mt-6" id="cleanup-section"></div>
 
       <!-- Reports marked as deleted: restore or erase for good (js/admin/hidden-reports.js) -->
       <div class="data-export-section mt-6" id="hidden-reports"></div>
@@ -1571,6 +1574,8 @@
   <script src="../js/admin/user-email.js"></script>
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/admin/hidden-reports.js"></script>
+  <script src="../js/services/storage-cleanup.js"></script>
+  <script src="../js/admin/data-cleanup.js"></script>
   <!-- QR code drawing for the "Liens et astuces" tab (qrcode-generator 1.4.4, MIT, bundled) -->
   <script src="../js/vendor/qrcode.js"></script>
 
@@ -1622,8 +1627,30 @@
       document.querySelectorAll('.admin-tab-content').forEach(content => {
         content.classList.toggle('is-active', content.id === `${tabName}-tab`);
       });
-      if (tabName === 'data') HiddenReports.show(document.getElementById('hidden-reports'), currentUserData);
+      if (tabName === 'data') {
+        const cleanup = document.getElementById('cleanup-section');
+        if (!cleanup.hasChildNodes()) DataCleanup.mount(cleanup);   // drawn (and its counts read) the first time the tab is opened
+        HiddenReports.show(document.getElementById('hidden-reports'), currentUserData);
+      }
     }
+
+    // The export choices are icons: the name and what each holds is said in the line under them (hover, focus or touch)
+    function initExportChips() {
+      const hint = document.getElementById('export-chip-hint'), fallback = hint.textContent;
+      const say = chip => {
+        if (!chip) { hint.textContent = fallback; return; }
+        const on = chip.querySelector('input').checked;
+        hint.textContent = `${chip.dataset.name} : ${chip.dataset.desc} - ${on ? 'sera exporté' : 'ne sera pas exporté'}.`;
+      };
+      document.querySelectorAll('.export-chip').forEach(chip => {
+        chip.addEventListener('mouseenter', () => say(chip));
+        chip.addEventListener('mouseleave', () => say(null));
+        chip.querySelector('input').addEventListener('focus', () => say(chip));
+        chip.querySelector('input').addEventListener('blur', () => say(null));
+        chip.querySelector('input').addEventListener('change', () => say(chip));
+      });
+    }
+    document.addEventListener('DOMContentLoaded', initExportChips);
 
     // ========================================
     // LINKS AND TIPS

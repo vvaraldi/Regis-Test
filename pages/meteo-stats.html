@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Statistiques et gestion des données de la météo">
+  <meta name="description" content="Statistiques de la météo">
   <meta name="theme-color" content="#ca8a04">
   <title>Administration de la météo</title>
   <link rel="icon" id="page-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
@@ -18,7 +18,7 @@
   <div id="loading" class="page-loading"><div class="loading-spinner"></div><p class="loading-text">Chargement...</p></div>
 
   <main id="main-content" class="main" style="display: none;">
-    <div class="page-header"><div class="page-header__content"><h1 class="page-title"><span id="season-icon">🌦️</span> Administration de la météo</h1><p class="page-subtitle">Statistiques et gestion des données</p></div></div>
+    <div class="page-header"><div class="page-header__content"><h1 class="page-title"><span id="season-icon">🌦️</span> Administration de la météo</h1><p class="page-subtitle">Statistiques</p></div></div>
     <!-- The switch for the weather shown in the reports (admins) -->
     <section class="management-section" id="weather-settings" hidden>
       <div class="management-section__title">⚙️ Météo dans les rapports</div>
@@ -42,8 +42,8 @@
 
   <script>
     // Météo, by season (the same seasons as the other apps: 1 Nov - 30 Apr, 1 May - 31 Oct). The readings belong to no
-    // single activity, so the season shown follows the activity chosen in the header. The page itself (tabs, season
-    // navigator, charts, delete tool) is data-admin.js; the numbers below only describe the weather.
+    // single activity, so the season shown follows the activity chosen in the header. The page itself (season
+    // navigator, charts) is data-admin.js; the numbers below only describe the weather.
     const WS = WeatherService;
     const MIDDAY_NOTE = 'un relevé par jour : le plus près de midi';
     const MISSING_WINDOW = 20;          // days counted for "days without a reading" (ending yesterday)
@@ -159,40 +159,6 @@
           }
         ],
 
-        management: {
-          overviewNote: 'Aperçu de TOUS les relevés météo, hiver et été (la météo n\'appartient à aucune activité en particulier).',
-          async overview() {
-            const snap = await db.collection('weather_records').get();
-            const times = snap.docs.map(d => toDate(d.data().recordedAt)).filter(Boolean).sort((a, b) => a - b);
-            const fmt = d => d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' });
-            return [
-              { label: 'Relevés', value: snap.size },
-              { label: 'Premier relevé', value: times.length ? fmt(times[0]) : none },
-              { label: 'Dernier relevé', value: times.length ? fmt(times[times.length - 1]) : none },
-              { label: 'Avec valeurs du web', value: snap.docs.filter(d => d.data().web && d.data().web.fields).length }
-            ];
-          },
-          deleteOld: {
-            noun: 'les relevés météo',
-            scope: '(hiver et été)',
-            description: 'Supprime les relevés météo, hiver et été, enregistrés avant la date spécifiée. Un fichier de sauvegarde sera téléchargé automatiquement avant la suppression.',
-            backupName: 'backup-meteo',
-            async find(before) {
-              const snap = await db.collection('weather_records').where('recordedAt', '<=', stamp(before)).get();
-              return snap.docs
-                .filter(doc => { const t = toDate(doc.data().recordedAt); return t && t <= before; })
-                .map(doc => ({ collection: 'weather_records', id: doc.id, data: doc.data() }));
-            },
-            async remove(item) {
-              await db.collection(item.collection).doc(item.id).delete();
-            },
-            // the public "latest reading" follows (it could have been one of those just deleted)
-            async done() {
-              await WS.publishLatest(db, firebase);
-            }
-          }
-          // no orphanApp: this app has no photos
-        }
       });
     });
   </script>

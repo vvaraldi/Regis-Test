@@ -88,18 +88,12 @@
   <div id="loading" class="page-loading"><div class="loading-spinner"></div><p class="loading-text">Chargement...</p></div>
   
   <main id="main-content" class="main" style="display: none;">
-    <div class="page-header"><div class="page-header__content"><h1 class="page-title">Administration</h1><p class="page-subtitle">Statistiques et gestion des données</p></div></div>
+    <div class="page-header"><div class="page-header__content"><h1 class="page-title">Administration</h1><p class="page-subtitle">Statistiques</p></div></div>
 
     <div class="alert alert-success" id="success-message"></div>
     <div class="alert alert-danger" id="error-message"></div>
 
-    <!-- Tabs -->
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="statistics">📊 Statistiques</button>
-      <button class="tab-btn" data-tab="management" id="tab-btn-management" style="display: none;">🗄️ Gestion des données</button>
-    </div>
-
-    <!-- Statistics Tab -->
+    <!-- Statistics -->
     <div class="tab-content active" id="tab-statistics">
       <!-- Season navigator: every stat/chart/ranking below is for this one season only -->
       <div class="season-nav" id="season-nav">
@@ -205,70 +199,6 @@
       </div>
 
     </div>
-
-    <!-- Data Management Tab -->
-    <div class="tab-content" id="tab-management">
-      <!-- Database Stats -->
-      <div class="management-section">
-        <div class="management-section__title">📊 État de la base de données</div>
-        <div class="management-section__desc" id="db-desc">Aperçu des données stockées</div>
-        <div class="db-stats" id="db-stats">
-          <div class="db-stat">
-            <div class="db-stat__value" id="db-trail-inspections">-</div>
-            <div class="db-stat__label">Inspections sentiers</div>
-          </div>
-          <div class="db-stat">
-            <div class="db-stat__value" id="db-shelter-inspections">-</div>
-            <div class="db-stat__label">Inspections abris</div>
-          </div>
-          <div class="db-stat">
-            <div class="db-stat__value" id="db-trails">-</div>
-            <div class="db-stat__label">Sentiers</div>
-          </div>
-          <div class="db-stat">
-            <div class="db-stat__value" id="db-shelters">-</div>
-            <div class="db-stat__label">Abris</div>
-          </div>
-          <div class="db-stat">
-            <div class="db-stat__value" id="db-inspectors">-</div>
-            <div class="db-stat__label">Inspecteurs</div>
-          </div>
-          <div class="db-stat">
-            <div class="db-stat__value" id="db-photos">-</div>
-            <div class="db-stat__label">Photos</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Delete Old Inspections -->
-      <div class="management-section management-section--danger">
-        <div class="management-section__title">🗑️ Supprimer les anciennes inspections</div>
-        <div class="management-section__desc" id="delete-desc">Supprime toutes les inspections et leurs photos avant la date spécifiée. Un fichier de sauvegarde sera téléchargé automatiquement avant la suppression.</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" for="delete-before-date">Supprimer avant le</label>
-            <input type="date" class="form-input" id="delete-before-date">
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="delete-type">Type d'inspection</label>
-            <select class="form-select" id="delete-type">
-              <option value="all">Tous (sentiers + abris)</option>
-              <option value="trail">Sentiers uniquement</option>
-              <option value="shelter">Abris uniquement</option>
-            </select>
-          </div>
-          <div class="form-group" style="flex: 0 0 auto;">
-            <button class="btn btn-danger" id="btn-delete-old" disabled>Supprimer</button>
-          </div>
-        </div>
-        <div id="delete-preview" style="margin-top: 1rem; display: none;">
-          <p style="color: var(--color-danger); font-weight: 500;"><span id="delete-count">0</span> inspection(s) seront supprimées avec leurs photos.</p>
-        </div>
-      </div>
-
-      <!-- Orphan files: the shared tool (js/services/storage-cleanup.js) -->
-      <div id="orphan-section"></div>
-    </div>
   </main>
 
   <footer class="footer footer--simple"><div class="footer__content"><p class="footer__copyright">© 2026 Regis for Mont Orford</p></div></footer>
@@ -281,7 +211,6 @@
   <script src="../js/services/photo-service.js"></script>
   <script src="../js/services/trail-service.js"></script>
   <script src="../js/core/view-switch.js"></script>
-  <script src="../js/services/storage-cleanup.js"></script>
 
   <script>
     // Statistics cover one "season" at a time, as defined in config.js for each activity (ski 1 Nov -
@@ -343,20 +272,6 @@
       applySeason(); // restores both buttons' correct disabled state
     }
 
-    // Spells out exactly what each tool in "Gestion des données" reaches, so nobody assumes a
-    // delete is limited to whatever Discipline the statistics show
-    // when it is not. "Supprimer les anciennes inspections" is scoped to the CURRENT ACTIVITY
-    // (network) but covers every kind within it; the other two tools are not scoped at all -
-    // they read/act on the whole database, every activity together.
-    function updateManagementText() {
-      const kinds = Network.config().inspectionKinds || [];
-      const kindNote = kinds.length > 1 ? ` (${kinds.map(k => TrailService.viewLabel(k)).join(' et ')} ensemble, quel que soit le filtre Discipline des statistiques)` : '';
-      document.getElementById('delete-desc').textContent =
-        `Supprime les inspections et leurs photos avant la date spécifiée, pour l'activité « ${Network.config().name} » uniquement${kindNote}. Un fichier de sauvegarde sera téléchargé automatiquement avant la suppression.`;
-      document.getElementById('db-desc').textContent =
-        `Aperçu de TOUTES les données stockées, tous réseaux confondus (Ski et Vélo) - pas seulement l'activité actuelle.`;
-    }
-
     // Data
     let seasonTrailInspections = [], seasonShelterInspections = [];   // everything of the season shown
     let trailInspections = [];                                         // ...of the Discipline chosen: what the statistics count
@@ -370,21 +285,13 @@
 
     // Init
     function initAdmin() {
-      initTabs();
       bindEvents();
       checkAuthStatus({
         requireAuth: true,
         requiredRoles: ['admin', 'system_admin'],
         onAuthenticated: async (userData) => {
-          // Show data management tab only for system_admin
-          if (userData.role === 'system_admin') {
-            document.getElementById('tab-btn-management').style.display = '';
-            StorageCleanup.mount(document.getElementById('orphan-section'), 'inspection', { onDone: () => updateDbStats() });
-          }
-
           applySeason();
           ViewSwitch.fillFilter(document.getElementById('view-filter'));   // "Tout" on opening
-          updateManagementText();
           // No shelters for this activity: no shelter statistics
           if (!Network.feature('shelters')) {
             document.getElementById('stat-shelter-inspections').closest('.stat-card').style.display = 'none';
@@ -392,22 +299,10 @@
           await loadAllData();
           renderStatistics();
           renderCharts();
-          updateDbStats();
         },
         onAccessDenied: () => {
           window.location.href = 'inspection-dashboard.html';
         }
-      });
-    }
-
-    function initTabs() {
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-          document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-          btn.classList.add('active');
-          document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
-        });
       });
     }
 
@@ -418,10 +313,6 @@
 
       document.getElementById('view-filter').addEventListener('change', () => { applyView(); renderStatistics(); renderCharts(); });
 
-      // Delete old inspections
-      document.getElementById('delete-before-date').addEventListener('change', previewDelete);
-      document.getElementById('delete-type').addEventListener('change', previewDelete);
-      document.getElementById('btn-delete-old').addEventListener('click', deleteOldInspections);
     }
 
     async function loadAllData() {
@@ -754,171 +645,6 @@
       const day = d.getDay();
       const diff = d.getDate() - day + (day === 0 ? -6 : 1);
       return new Date(d.setDate(diff));
-    }
-
-    async function updateDbStats() {
-      try {
-        const [trailInspSnap, shelterInspSnap, trailsSnap, sheltersSnap, inspectorsSnap] = await Promise.all([
-          db.collection('trail_inspections').get(),
-          db.collection('shelter_inspections').get(),
-          db.collection('trails').get(),
-          db.collection('shelters').get(),
-          db.collection('inspectors').get()
-        ]);
-        
-        const trailReports = ReportDelete.live(trailInspSnap.docs), shelterReports = ReportDelete.live(shelterInspSnap.docs);
-        let totalPhotos = 0;
-        trailReports.forEach(doc => {
-          totalPhotos += PhotoService.photosFrom(doc.data()).length;
-        });
-        shelterReports.forEach(doc => {
-          totalPhotos += PhotoService.photosFrom(doc.data()).length;
-        });
-        
-        document.getElementById('db-trail-inspections').textContent = trailReports.length;
-        document.getElementById('db-shelter-inspections').textContent = shelterReports.length;
-        document.getElementById('db-trails').textContent = trailsSnap.size;
-        document.getElementById('db-shelters').textContent = sheltersSnap.size;
-        document.getElementById('db-inspectors').textContent = inspectorsSnap.size;
-        document.getElementById('db-photos').textContent = totalPhotos;
-      } catch (e) {
-        console.error('Error loading db stats:', e);
-      }
-    }
-
-    async function previewDelete() {
-      const dateStr = document.getElementById('delete-before-date').value;
-      const type = document.getElementById('delete-type').value;
-      const previewEl = document.getElementById('delete-preview');
-      const btnDelete = document.getElementById('btn-delete-old');
-      
-      if (!dateStr) {
-        previewEl.style.display = 'none';
-        btnDelete.disabled = true;
-        return;
-      }
-      
-      const beforeDate = new Date(dateStr);
-      beforeDate.setHours(23, 59, 59, 999);
-      
-      let count = 0;
-      
-      if (type === 'all' || type === 'trail') {
-        const snap = await db.collection('trail_inspections')
-          .where('date', '<=', firebase.firestore.Timestamp.fromDate(beforeDate))
-          .get();
-        count += snap.docs.filter(doc => trails.has(doc.data().trail_id)).length; // current activity only
-      }
-
-      if (type === 'all' || type === 'shelter') {
-        const snap = await db.collection('shelter_inspections')
-          .where('date', '<=', firebase.firestore.Timestamp.fromDate(beforeDate))
-          .get();
-        count += snap.docs.filter(doc => shelters.has(doc.data().shelter_id)).length; // current activity only
-      }
-      
-      document.getElementById('delete-count').textContent = count;
-      previewEl.style.display = 'block';
-      btnDelete.disabled = count === 0;
-    }
-
-    async function deleteOldInspections() {
-      const dateStr = document.getElementById('delete-before-date').value;
-      const type = document.getElementById('delete-type').value;
-      
-      if (!dateStr) return;
-      
-      const beforeDate = new Date(dateStr);
-      beforeDate.setHours(23, 59, 59, 999);
-      
-      const kinds = Network.config().inspectionKinds || [];
-      const kindNote = kinds.length > 1 ? ` (${kinds.map(k => TrailService.viewLabel(k)).join(' et ')} ensemble)` : '';
-      const typeLabel = (type === 'all' ? 'toutes les inspections' : type === 'trail' ? 'les inspections de sentiers' : 'les inspections d\'abris')
-        + ` de l'activité « ${Network.config().name} »${kindNote}`; // deletion never touches another activity, but every kind of this one
-
-      if (!confirm(`Êtes-vous sûr de vouloir supprimer ${typeLabel} avant le ${beforeDate.toLocaleDateString('fr-CA')}?\n\nUn fichier de sauvegarde sera téléchargé automatiquement.\n\nCette action est IRRÉVERSIBLE.`)) return;
-      
-      try {
-        showMessage('Création de la sauvegarde...', 'info');
-        
-        // Collect data to delete
-        const toDelete = [];
-        
-        if (type === 'all' || type === 'trail') {
-          const snap = await db.collection('trail_inspections')
-            .where('date', '<=', firebase.firestore.Timestamp.fromDate(beforeDate))
-            .get();
-          snap.forEach(doc => { if (trails.has(doc.data().trail_id)) toDelete.push({ collection: 'trail_inspections', id: doc.id, data: doc.data() }); }); // current activity only
-        }
-        
-        if (type === 'all' || type === 'shelter') {
-          const snap = await db.collection('shelter_inspections')
-            .where('date', '<=', firebase.firestore.Timestamp.fromDate(beforeDate))
-            .get();
-          snap.forEach(doc => { if (shelters.has(doc.data().shelter_id)) toDelete.push({ collection: 'shelter_inspections', id: doc.id, data: doc.data() }); }); // current activity only
-        }
-        
-        if (toDelete.length === 0) {
-          showSuccess('Aucune inspection à supprimer.');
-          return;
-        }
-        
-        // Create backup
-        const backup = {
-          exportDate: new Date().toISOString(),
-          beforeDate: beforeDate.toISOString(),
-          type: type,
-          count: toDelete.length,
-          inspections: toDelete.map(item => ({
-            collection: item.collection,
-            id: item.id,
-            ...item.data,
-            date: item.data.date?.toDate ? item.data.date.toDate().toISOString() : item.data.date
-          }))
-        };
-        
-        // Download backup
-        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `backup-inspections-${new Date().toISOString().split('T')[0]}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        
-        showMessage(`Suppression de ${toDelete.length} inspections...`, 'info');
-        
-        // Delete in batches
-        let deleted = 0;
-        for (const item of toDelete) {
-          // Delete photos - handles every stored format, and a missing file
-          // never blocks deleting the document that points at it.
-          await PhotoService.deletePhotosFrom(item.data);
-          
-          // Delete document
-          await db.collection(item.collection).doc(item.id).delete();
-          deleted++;
-          
-          if (deleted % 10 === 0) {
-            showMessage(`Suppression: ${deleted}/${toDelete.length}...`, 'info');
-          }
-        }
-        
-        showSuccess(`${deleted} inspection(s) supprimée(s) avec succès. Sauvegarde téléchargée.`);
-        
-        // Refresh stats
-        await loadAllData();
-        renderStatistics();
-        renderCharts();
-        updateDbStats();
-        previewDelete();
-        
-      } catch (e) {
-        console.error('Error deleting:', e);
-        showError('Erreur lors de la suppression: ' + e.message);
-      }
     }
 
     function showMessage(msg, type) {

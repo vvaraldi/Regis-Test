@@ -1,5 +1,6 @@
 /**
- * HiddenReports - Administration > Données, "Rapports supprimés" (system admin only).
+ * HiddenReports - Administration > Données, "Supprimer les données effacées par les utilisateurs" (system admin only;
+ * the guides call it "Rapports supprimés").
  * =================================================================================================
  * "Supprimer" only MARKS a report (js/services/report-delete.js). This section lists the marked trail inspections,
  * shelter inspections and signalisations (ski and bike together) so that the system admin can
@@ -98,8 +99,8 @@ const HiddenReports = (() => {
     const options = TYPES.map(t => `<option value="${t.key}">${t.label}</option>`).join('');
     const networks = Object.keys(APP_CONFIG.networks).map(id => `<option value="${id}">${esc(APP_CONFIG.networks[id].name)}</option>`).join('');
     root.innerHTML = `
-      <div class="data-export-section__header"><span>🗂️</span><h3>Rapports supprimés</h3></div>
-      <p class="data-export-section__description">Les inspections et les signalisations supprimées par un administrateur. Elles n'apparaissent nulle part ailleurs : restaurez-les, ou supprimez-les définitivement.</p>
+      <div class="data-export-section__header"><span>🗂️</span><h3>Supprimer les données effacées par les utilisateurs</h3></div>
+      <p class="data-export-section__description">Restaurer ou supprimer pour de bon les rapports effacés par un administrateur (inspections et signalisations). Ils n'apparaissent nulle part ailleurs : restaurez-les, ou supprimez-les définitivement.</p>
       <div class="hidden-bar">
         <select class="form-select" id="hidden-type" aria-label="Type de rapport"><option value="">Tous les types</option>${options}</select>
         <select class="form-select" id="hidden-network" aria-label="Activité"><option value="">Toutes les activités</option>${networks}</select>

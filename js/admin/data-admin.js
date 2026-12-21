@@ -1,11 +1,9 @@
 /**
- * data-admin.js - The Admin page of Infractions, Signalisations and Entretien
+ * data-admin.js - The Admin page of Inspections-like apps: Infractions, Signalisations, Entretien and Météo
  * ===========================================================================
- * Two tabs, like Inspections > Admin:
- *   📊 Statistiques        by season (the activity's own season: Network.seasonRange): cards, charts, rankings
- *   🗄️ Gestion des données  (system admin only) database overview, delete old records (with an automatic
- *                          backup download), and the orphan photo clean-up (storage-cleanup.js)
- *
+ * The Admin page of an application: the statistics by season (the activity's own season: Network.seasonRange): cards,
+ * charts, rankings. The tools to delete old data and the orphan photos are no longer here: they moved to
+ * Administration > Données > "Nettoyage des anciennes données" (js/admin/data-cleanup.js).
  * Each page only describes its own numbers (see pages/infraction-stats.html and its two siblings):
  *   DataAdmin.init({
  *     fetch({ start, end })   -> Promise<records[]>: the activity's records of the season, normalised
@@ -16,16 +14,11 @@
  *               kind 'series' = values in the order given (a value per day), negatives allowed, no sorting:
  *               { type?: 'line' (default) | 'bar', unit?, beginAtZero? }
  *     rankings: [{ title, columns: ['Name', 'Count', ...], rows(recs) -> [[name, n, ...], ...] }]
- *     management: { overview() -> [{ label, value }],
- *                   deleteOld: { noun, find(beforeDate) -> [{ collection, id, data }], remove(item), backupName,
- *                                scope? (words for "which activity", default: the current activity),
- *                                description? (the text above the tool), done()? (awaited once all are deleted) },
- *                   orphanApp?: 'infraction' | 'signalisation' | 'maintenance' (none: an app without photos) }
  *   })
  * A record needs `date` (a Date) for the weekly chart.
  *
  * Needs the page markup of pages/*-stats.html (#admin-root), css/pages/data-admin.css, Chart.js,
- * and config.js, network.js, utils.js, auth.js, photo-service.js, storage-cleanup.js.
+ * and config.js, network.js, utils.js, auth.js, photo-service.js.
  */
 const DataAdmin = (function () {
   'use strict';
@@ -95,16 +88,9 @@ const DataAdmin = (function () {
 
   // ---- Shell ---------------------------------------------------------------------------------------------
   function buildShell() {
-    const m = cfg.management;
-    $('admin-root').innerHTML = `
-      <div class="alert alert-success" id="da-success"></div>
+    $('admin-root').innerHTML = `n      <div class="alert alert-success" id="da-success"></div>
       <div class="alert alert-danger" id="da-error"></div>
-      <div class="tabs">
-        <button type="button" class="tab-btn active" data-tab="statistics">📊 Statistiques</button>
-        <button type="button" class="tab-btn" data-tab="management" id="da-tab-management" style="display: none;">🗄️ Gestion des données</button>
-      </div>
-
-      <div class="tab-content active" id="da-pane-statistics">
+      <div id="da-pane-statistics">
         <div class="season-nav">
           <button type="button" class="season-nav__btn" id="da-season-prev" aria-label="Saison précédente" title="Saison précédente">◀</button>
           <span class="season-nav__label" id="da-season-label">-</span>
@@ -114,45 +100,10 @@ const DataAdmin = (function () {
         <div class="stats-grid" id="da-cards"></div>
         <div id="da-charts"></div>
         <div id="da-rankings"></div>
-      </div>
-
-      <div class="tab-content" id="da-pane-management">
-        <div class="management-section">
-          <div class="management-section__title">📊 État de la base de données</div>
-          <div class="management-section__desc" id="da-overview-desc"></div>
-          <div class="db-stats" id="da-overview"></div>
-        </div>
-        <div class="management-section management-section--danger">
-          <div class="management-section__title">🗑️ Supprimer les anciennes données</div>
-          <div class="management-section__desc" id="da-delete-desc"></div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="da-delete-before">Supprimer avant le</label>
-              <input type="date" class="form-input" id="da-delete-before">
-            </div>
-            <div class="form-group" style="flex: 0 0 auto;">
-              <button type="button" class="btn btn-danger" id="da-delete-btn" disabled>Supprimer</button>
-            </div>
-          </div>
-          <div id="da-delete-preview" style="margin-top: 1rem; display: none;">
-            <p style="color: var(--color-danger); font-weight: 500;"><span id="da-delete-count">0</span> enregistrement(s) seront supprimé(s)<span id="da-delete-photos"> avec leurs photos</span>.</p>
-          </div>
-        </div>
-        <div id="da-orphans"></div>
       </div>`;
 
-    $('da-overview-desc').textContent = m.overviewNote || 'Aperçu de TOUTES les données stockées, tous réseaux confondus (Ski et Vélo) - pas seulement l\'activité actuelle.';
-
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      btn.classList.add('active');
-      $(`da-pane-${btn.dataset.tab}`).classList.add('active'); // (the button is da-tab-*, the panel da-pane-*)
-    }));
     $('da-season-prev').addEventListener('click', () => changeSeason(1));
     $('da-season-next').addEventListener('click', () => changeSeason(-1));
-    $('da-delete-before').addEventListener('change', previewDelete);
-    $('da-delete-btn').addEventListener('click', deleteOld);
   }
 
   // ---- Statistics ------------------------------------------------------------------------------------------
@@ -274,72 +225,6 @@ const DataAdmin = (function () {
     }).join('');
   }
 
-  // ---- Management ---------------------------------------------------------------------------------------
-  async function loadOverview() {
-    try {
-      const items = await cfg.management.overview();
-      $('da-overview').innerHTML = items.map(i => `<div class="db-stat"><div class="db-stat__value">${escapeHtml(String(i.value))}</div><div class="db-stat__label">${escapeHtml(i.label)}</div></div>`).join('');
-    } catch (error) {
-      console.error('Error loading the database overview:', error);
-    }
-  }
-
-  const beforeDate = () => {
-    const value = $('da-delete-before').value;
-    if (!value) return null;
-    const d = new Date(value);
-    d.setHours(23, 59, 59, 999);
-    return d;
-  };
-
-  async function previewDelete() {
-    const before = beforeDate();
-    if (!before) { $('da-delete-preview').style.display = 'none'; $('da-delete-btn').disabled = true; return; }
-    const items = await cfg.management.deleteOld.find(before);
-    $('da-delete-count').textContent = items.length;
-    $('da-delete-preview').style.display = 'block';
-    $('da-delete-btn').disabled = items.length === 0;
-  }
-
-  async function deleteOld() {
-    const before = beforeDate();
-    const spec = cfg.management.deleteOld;
-    if (!before) return;
-    if (!window.confirm(`Êtes-vous sûr de vouloir supprimer ${spec.noun} ${spec.scope || `de l'activité « ${Network.config().name} »`} avant le ${before.toLocaleDateString('fr-CA')}?\n\nUn fichier de sauvegarde sera téléchargé automatiquement.\n\nCette action est IRRÉVERSIBLE.`)) return;
-    try {
-      message('Création de la sauvegarde...', 'success');
-      const items = await spec.find(before);
-      if (!items.length) { message('Rien à supprimer.', 'success'); return; }
-
-      // Backup first (Firestore Timestamps become ISO dates)
-      const backup = { exportDate: new Date().toISOString(), beforeDate: before.toISOString(), count: items.length, records: items.map(i => ({ collection: i.collection, id: i.id, ...i.data })) };
-      const json = JSON.stringify(backup, (key, value) => (value && typeof value === 'object' && value.seconds !== undefined && value.nanoseconds !== undefined ? new Date(value.seconds * 1000).toISOString() : value), 2);
-      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${spec.backupName}-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      let deleted = 0;
-      for (const item of items) {
-        await spec.remove(item); // its photos, then the record itself
-        deleted++;
-        if (deleted % 10 === 0) message(`Suppression : ${deleted}/${items.length}...`, 'success');
-      }
-      if (spec.done) await spec.done();   // e.g. Météo: the public copy of the latest reading follows
-      message(`${deleted} enregistrement(s) supprimé(s) avec succès. Sauvegarde téléchargée.`, 'success');
-      await refresh();
-      await loadOverview();
-      await previewDelete();
-    } catch (error) {
-      console.error('Error deleting:', error);
-      message('Erreur lors de la suppression: ' + error.message, 'error');
-    }
-  }
-
   // ---- Start ----------------------------------------------------------------------------------------------------
   function init(config) {
     cfg = config;
@@ -350,25 +235,7 @@ const DataAdmin = (function () {
       requiredFeature: cfg.requiredFeature || null,        // e.g. 'weather': the activity must use that feature
       featureMessage: cfg.featureMessage || null,
       onAuthenticated: async (userData) => {
-        // (needs the activity, known only now)
-        const deleteSpec = cfg.management.deleteOld;
-        if (!cfg.management.orphanApp) $('da-delete-photos').hidden = true;   // no photos in this app
-        $('da-delete-desc').textContent = deleteSpec.description
-          || `Supprime ${deleteSpec.noun} et leurs photos avant la date spécifiée, pour l'activité « ${Network.config().name} » uniquement. Un fichier de sauvegarde sera téléchargé automatiquement avant la suppression.`;
         if (cfg.notice) { const text = cfg.notice(); if (text) $('da-notice').innerHTML = `<div class="alert alert-warning show">${escapeHtml(text)}</div>`; }
-        // Data management first, and on its own: a problem drawing the statistics (a chart script that
-        // did not load, say) must never hide the clean-up tools. Deleting is reserved to the system admin
-        // (the Firestore and Storage rules say the same).
-        if (userData.role === 'system_admin') {
-          $('da-tab-management').style.display = '';
-          if (!cfg.management.orphanApp) {
-            // an app without photos (Météo): no orphan clean-up
-          } else if (typeof StorageCleanup === 'undefined') {
-            $('da-orphans').innerHTML = '<div class="alert alert-danger show">Outil de nettoyage indisponible : le fichier js/services/storage-cleanup.js n\'est pas chargé (déploiement incomplet ou cache : rechargez la page avec Ctrl+F5).</div>';
-          } else {
-            StorageCleanup.mount($('da-orphans'), cfg.management.orphanApp, { onDone: loadOverview });
-          }
-        }
         try {
           if (cfg.onReady) await cfg.onReady(userData);
           applySeason();
@@ -377,7 +244,6 @@ const DataAdmin = (function () {
           console.error('Error drawing the statistics:', error);
           message('Erreur lors de l\'affichage des statistiques : ' + error.message, 'error');
         }
-        if (userData.role === 'system_admin') await loadOverview();
       },
       onAccessDenied: () => { window.location.href = cfg.deniedUrl || '../index.html'; }
     });
