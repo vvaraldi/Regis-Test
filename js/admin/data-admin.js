@@ -88,7 +88,8 @@ const DataAdmin = (function () {
 
   // ---- Shell ---------------------------------------------------------------------------------------------
   function buildShell() {
-    $('admin-root').innerHTML = `n      <div class="alert alert-success" id="da-success"></div>
+    $('admin-root').innerHTML = `
+      <div class="alert alert-success" id="da-success"></div>
       <div class="alert alert-danger" id="da-error"></div>
       <div id="da-pane-statistics">
         <div class="season-nav">
