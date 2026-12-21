@@ -83,6 +83,7 @@ const APP_CONFIG = {
   weather: {
     api: 'https://api.weather.gc.ca/collections/swob-realtime/items',
     maxAgeHours: 3,                 // an observation older than this (before the chosen time) is not offered
+    stationConnected: false,        // the Davis station of the mountain: false = the "Station Mont Orford" button of the Météo page is grey and cannot be clicked (true once it is connected)
     defaultLocation: 'mountain',
     // The choices of the fields typed by hand (the customer's sheet): id -> words shown. windForce is a drop-down: the id is what is
     // stored, so a word can be changed here without touching the readings already saved; do not change an id that is already used.

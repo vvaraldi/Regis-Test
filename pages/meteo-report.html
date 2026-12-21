@@ -107,8 +107,8 @@
           <!-- One line: the date and time of the reading, the place, and Environment Canada on request -->
           <div class="wx-top">
             <input type="datetime-local" class="form-input wx-top__at" id="recorded-at" required aria-label="Date et heure du relevé" title="Date et heure du relevé">
-            <button type="button" class="btn btn-secondary" id="fetch-web-btn" title="Charger les données d'Environnement Canada">🌐 Environnement Canada</button>
-            <button type="button" class="btn btn-secondary" id="fetch-station-btn" title="Charger les données de la station météo du Mont Orford (Davis)">📡 Station Mont Orford</button>
+            <button type="button" class="btn btn-secondary" id="fetch-web-btn" title="Rafraîchir les données d'Environnement Canada pour l'heure du relevé">🔄 Rafraîchir Environnement Canada</button>
+            <button type="button" class="btn btn-secondary" id="fetch-station-btn" title="Station météo du Mont Orford (Davis) : pas encore branchée à Regis" disabled>📡 Station Mont Orford</button>
             <span class="wx-web-status" id="web-status"></span>
           </div>
           <ul class="wx-web-notes" id="web-notes" hidden></ul>
@@ -196,6 +196,8 @@
     let stationResult = null;   // the Davis station's raw values as loaded (or saved with the reading)
     let webResult = null;      // what Environment Canada gave (or the stored web part while editing): { fields, fetchedAt, observedAt }
     let webForTime = null;     // the time (ms) the web values were loaded for
+    let webSeq = 0;            // counts the web loads: an answer still on its way when a reading is opened or started again is dropped
+    const stationOn = () => !!(APP_CONFIG.weather && APP_CONFIG.weather.stationConnected);   // the Davis station button is grey until it is connected
     let periodFilter = null;   // the Période controls of the list (js/core/period-filter.js); the list opens on the last 7 days
     let records = [];
     let saving = false;
@@ -323,12 +325,13 @@
     async function loadWeb() {
       const at = readAt();
       if (!Number.isFinite(at.getTime())) { showErrors({ recordedAt: 'Choisissez d\'abord la date et l\'heure du relevé.' }); return; }
-      const btn = el('fetch-web-btn');
+      const btn = el('fetch-web-btn'), seq = ++webSeq;
       btn.disabled = true;
       setWebStatus('Chargement…');
       setWebNotes([]);
       try {
         const result = await WS.fetchWebValues({ at });
+        if (seq !== webSeq) return;   // another reading was opened or started meanwhile
         webForTime = at.getTime();
         const notes = [];
         result.errors.forEach(e => notes.push(`${stationName(e.station)} : station inaccessible.`));
@@ -342,12 +345,12 @@
         }
         setWebNotes(notes);
       } catch (e) {
+        if (seq !== webSeq) return;
         console.error('Environment Canada:', e);
         webResult = null;
         setWebStatus('Environnement Canada est inaccessible pour le moment. Vous pouvez saisir les valeurs à la main.', true);
       } finally {
-        btn.disabled = false;
-        showWebValues();
+        if (seq === webSeq) { btn.disabled = false; showWebValues(); }
       }
     }
     const stationName = id => (WS.location().stations.find(s => s.id === id) || { name: id }).name;
@@ -431,11 +434,14 @@
       el('cancel-btn').style.display = 'none';
       el('delete-btn').style.display = 'none';
       el('fetch-web-btn').disabled = false;
-    el('fetch-station-btn').disabled = false;
+      el('fetch-station-btn').disabled = !stationOn();
       setWebStatus('');
       setWebNotes([]);
       clearErrors();
       showWebValues();
+      // a new reading starts: Environnement Canada is read right away, for the time of the form (its values stay in their own
+      // column: the boxes of the person stay empty). A failure only says so; the form works by hand.
+      loadWeb();
     }
 
     async function saveReading(e) {
@@ -491,8 +497,9 @@
       el('save-btn').textContent = 'Enregistrer la modification';
       el('cancel-btn').style.display = '';
       el('delete-btn').style.display = isSystemAdmin ? '' : 'none';
+      webSeq++;   // an automatic load still on its way belongs to the previous (blank) reading
       el('fetch-web-btn').disabled = true;
-    el('fetch-station-btn').disabled = true;
+      el('fetch-station-btn').disabled = true;
       setWebStatus(webResult ? `Valeurs d'Environnement Canada conservées telles que lues le ${toDate(record.web.fetchedAt).toLocaleDateString('fr-CA')} à ${clock(ms(record.web.fetchedAt))}.` : 'Ce relevé n\'a pas de valeurs du web.');
       setWebNotes([]);
       clearErrors();
